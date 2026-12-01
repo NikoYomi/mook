@@ -89,6 +89,9 @@ export interface CommonCommandItem {
   category?: string
   usage_count?: number
   pinned?: boolean
+  /** 适用范围：global 通用 | hosts 指定主机（旧数据缺省视为 global） */
+  scope?: 'global' | 'hosts'
+  server_ids?: number[]
 }
 
 export interface ServerStats {
@@ -209,6 +212,12 @@ export const api = {
   listCommands: () => request<CommonCommandItem[]>('/api/commands'),
   saveCommands: (commands: CommonCommandItem[]) =>
     request<{ ok: boolean }>('/api/commands', { method: 'PUT', body: JSON.stringify(commands) }),
+  createCommand: (c: CommonCommandItem) =>
+    request<CommonCommandItem>('/api/commands', { method: 'POST', body: JSON.stringify(c) }),
+  updateCommand: (id: string, c: CommonCommandItem) =>
+    request<CommonCommandItem>(`/api/commands/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(c) }),
+  deleteCommand: (id: string) =>
+    request<{ ok: boolean }>(`/api/commands/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   useCommand: (id: string) =>
     request<{ ok: boolean }>(`/api/commands/${encodeURIComponent(id)}/use`, { method: 'POST' }),
 

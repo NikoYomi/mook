@@ -119,6 +119,7 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
   const [pendingImportData, setPendingImportData] = useState<string | null>(null)
 
   const replaceCommands = useCommands((s) => s.replace)
+  const reloadCommands = useCommands((s) => s.reload)
   const loadServers = useServers((s) => s.load)
   const refreshAi = useAi((s) => s.refresh)
 
@@ -570,7 +571,8 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
     setPwdBusy(true)
     try {
       const res = await api.restoreBackup({ password: pwd, data: pendingImportData })
-      await Promise.all([loadServers(), refreshAi()])
+      // 常用命令由后端随备份一起还原（含主机关联的 id 重映射），这里重新拉取即可
+      await Promise.all([loadServers(), refreshAi(), reloadCommands()])
       setPwdModal(null)
       setPendingImportData(null)
       showToast(`还原成功：${res.servers_restored} 台服务器、AI 设置与常用命令已恢复`)
@@ -601,6 +603,9 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
           command: x.command as string,
           category: typeof x.category === 'string' ? (x.category as string) : undefined,
           createdAt: typeof x.createdAt === 'number' ? (x.createdAt as number) : Date.now(),
+          // 旧版明文备份没有适用范围信息，一律按通用命令还原
+          scope: 'global' as const,
+          serverIds: [] as number[],
         }))
       replaceCommands(cmds)
     }

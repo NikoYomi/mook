@@ -76,8 +76,20 @@
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | /api/commands | 常用命令列表 |
-| PUT | /api/commands | 全量保存常用命令 |
+| PUT | /api/commands | 全量保存常用命令（仅首次写入默认命令 / 旧版备份还原使用） |
+| POST | /api/commands | 新增一条常用命令：`{id?, name, command, category?, pinned?, scope?, server_ids?}` |
+| PUT | /api/commands/{id} | 整条覆盖一条常用命令（字段同上） |
+| DELETE | /api/commands/{id} | 删除一条常用命令 |
 | POST | /api/commands/{id}/use | 使用某条命令（计数 +1，用于自动排序） |
+
+适用范围：`scope` 为 `global`（通用，所有主机可见）或 `hosts`（只在 `server_ids` 里的主机上可见）。
+不传 `scope` 时，带了 `server_ids` 视为 `hosts`，否则为 `global`；不存在的主机 id 会被忽略。
+删除主机只解除关联，命令保留为 `hosts` 且 `server_ids` 为空（不会变成全局可见）。
+备份里的命令带 `scope` / `server_ids`，还原时按新主机 id 重新对应。
+
+```json
+{ "id": "cmd-1", "name": "重载 nginx", "command": "nginx -s reload", "category": "Web", "sort_order": 3, "usage_count": 0, "pinned": false, "scope": "hosts", "server_ids": [1, 2] }
+```
 
 ## 备份与还原
 
@@ -197,9 +209,9 @@ X-API-Key: mk_xxxxxxxx...
 | GET | /api/agent/servers/{id}/files | servers:exec | 列目录 `?path=/etc` |
 | GET | /api/agent/servers/{id}/files/read | servers:exec | 读文件 `?path=/etc/hosts`（上限 1 MiB） |
 | POST | /api/agent/servers/{id}/files/write | servers:exec | 写文件 `{path, content}` |
-| GET | /api/agent/commands | commands:read | 常用命令列表 |
-| POST | /api/agent/commands | commands:write | 新增常用命令 |
-| PUT | /api/agent/commands/{id} | commands:write | 更新常用命令 |
+| GET | /api/agent/commands | commands:read | 常用命令列表；`?server_id=3` 只返回该主机可用的（通用 + 关联了该主机的） |
+| POST | /api/agent/commands | commands:write | 新增常用命令 `{name, command, category?, pinned?, scope?, server_ids?}` |
+| PUT | /api/agent/commands/{id} | commands:write | 更新常用命令（name / command / category 留空表示不改；`scope`、`server_ids` 不传表示不改适用范围） |
 | DELETE | /api/agent/commands/{id} | commands:write | 删除常用命令 |
 | POST | /api/agent/commands/{id}/use | commands:read | 使用计数 +1 |
 

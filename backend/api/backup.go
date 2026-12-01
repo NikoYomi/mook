@@ -142,6 +142,9 @@ func restoreBackup(db *sql.DB, secret string) http.HandlerFunc {
 			return
 		}
 		restored := 0
+		// 还原后主机会拿到新 id，这里记下「备份里的旧 id → 新 id」，
+		// 用来把常用命令关联的主机一并改写过去。
+		idMap := map[int64]int64{}
 		for _, s := range in.Servers {
 			if s == nil || s.Name == "" || s.Host == "" {
 				continue
@@ -165,9 +168,14 @@ func restoreBackup(db *sql.DB, secret string) http.HandlerFunc {
 				s.PrivateKeyEnc = enc
 			}
 			// 兼容旧版备份：可能只有密文（password_enc）没有明文，原样保留
-			if _, err := database.CreateServer(db, s); err != nil {
+			oldID := s.ID
+			created, err := database.CreateServer(db, s)
+			if err != nil {
 				writeErr(w, http.StatusInternalServerError, "还原服务器失败："+err.Error())
 				return
+			}
+			if oldID > 0 && created != nil {
+				idMap[oldID] = created.ID
 			}
 			restored++
 		}
@@ -182,6 +190,15 @@ func restoreBackup(db *sql.DB, secret string) http.HandlerFunc {
 		}
 		log.Printf("[backup] 还原备份（%d 台服务器）", restored)
 		if in.CommonCommands != nil {
+			for i := range in.CommonCommands {
+				ids := make([]int64, 0, len(in.CommonCommands[i].ServerIDs))
+				for _, old := range in.CommonCommands[i].ServerIDs {
+					if nid, ok := idMap[old]; ok {
+						ids = append(ids, nid)
+					}
+				}
+				in.CommonCommands[i].ServerIDs = ids
+			}
 			if err := database.ReplaceCommonCommands(db, in.CommonCommands); err != nil {
 				writeErr(w, http.StatusInternalServerError, "还原常用命令失败")
 				return
