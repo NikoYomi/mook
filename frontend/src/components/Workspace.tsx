@@ -4,6 +4,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../store/auth'
 import { useAi } from '../store/ai'
 import { useCommands } from '../store/commands'
+import { hasPendingUpdate, useUpdate } from '../store/update'
+import UpdateNotice from './UpdateNotice'
 import { useI18n } from '../utils/i18n'
 import Terminal from '../pages/Terminal'
 import Servers from '../pages/Servers'
@@ -71,6 +73,7 @@ export default function Workspace() {
   const logout = useAuth((s) => s.logout)
   const refreshAi = useAi((s) => s.refresh)
   const initCommands = useCommands((s) => s.init)
+  const updatePending = useUpdate(hasPendingUpdate)
   const view = viewOf(pathname)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -147,8 +150,14 @@ export default function Workspace() {
               aria-haspopup="menu"
               aria-expanded={menuOpen}
             >
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-dim text-accent">
+              <span className="relative flex h-5 w-5 items-center justify-center rounded-full bg-accent-dim text-accent">
                 <UserIcon size={13} />
+                {updatePending && (
+                  <span
+                    className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-panel bg-danger"
+                    aria-label="有新版本"
+                  />
+                )}
               </span>
               <span className="hidden max-w-[8rem] truncate sm:inline">{user}</span>
               <ChevronDownIcon
@@ -169,7 +178,8 @@ export default function Workspace() {
                   role="menuitem"
                   onClick={() => {
                     setMenuOpen(false)
-                    setSettingsTab('general')
+                    // 有新版本时直接落到「关于」页，省得用户再找
+                    setSettingsTab(updatePending ? 'about' : 'general')
                     setSettingsOpen(true)
                   }}
                   title={t('settings')}
@@ -177,6 +187,9 @@ export default function Workspace() {
                 >
                   <SettingsIcon size={15} />
                   {t('settings')}
+                  {updatePending && (
+                    <span className="ml-auto h-1.5 w-1.5 rounded-full bg-danger" aria-label="有新版本" />
+                  )}
                 </button>
                 <button
                   role="menuitem"
@@ -200,6 +213,8 @@ export default function Workspace() {
         </div>
         {view === 'servers' && <Servers />}
       </main>
+
+      <UpdateNotice />
 
       <SettingsModal
         open={settingsOpen}

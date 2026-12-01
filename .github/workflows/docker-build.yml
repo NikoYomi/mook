@@ -57,5 +57,8 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # 标签构建时把版本号注入二进制；main 分支构建不注入，沿用代码里的默认值
+          build-args: |
+            VERSION=${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

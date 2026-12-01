@@ -18,9 +18,13 @@ RUN npm run build
 # ---------- 阶段 2：构建后端 ----------
 FROM ${BASE_IMAGE}/golang:1.26-alpine AS backend
 ARG GOPROXY
+# 版本号：发版时由 CI 传入标签（如 v0.4.7）；不传则使用 backend/version 里的默认值
+ARG VERSION=""
 WORKDIR /app/backend
 COPY backend/ ./
-RUN GOPROXY=${GOPROXY} go mod tidy && CGO_ENABLED=0 go build -ldflags="-s -w" -o /mook .
+RUN LDFLAGS="-s -w"; \
+    if [ -n "${VERSION}" ]; then LDFLAGS="${LDFLAGS} -X mook/version.Version=${VERSION#v}"; fi; \
+    GOPROXY=${GOPROXY} go mod tidy && CGO_ENABLED=0 go build -ldflags="${LDFLAGS}" -o /mook .
 
 # ---------- 阶段 3：运行 ----------
 FROM ${BASE_IMAGE}/alpine:3.24

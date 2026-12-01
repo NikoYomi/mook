@@ -14,6 +14,7 @@ import (
 	"mook/config"
 	"mook/database"
 	"mook/utils"
+	"mook/version"
 )
 
 func main() {
@@ -78,7 +79,7 @@ func main() {
 		tcpHandler = acceptWithOrWithoutPrefix(cfg.BasePath, router)
 	}
 
-	log.Printf("Mook v0.4.6 已启动: http://localhost:%s", cfg.Port)
+	log.Printf("Mook v%s 已启动: http://localhost:%s", version.Current(), cfg.Port)
 	log.Printf("数据目录: %s", cfg.DataDir)
 	if cfg.BasePath != "" {
 		log.Printf("外部访问前缀: %s", cfg.BasePath)
