@@ -130,6 +130,19 @@ export interface CreateApiKeyResult {
   plaintext: string
 }
 
+/** 版本检查结果（GET /api/update） */
+export interface UpdateInfo {
+  current: string
+  latest: string
+  has_update: boolean
+  notes: string
+  url: string
+  published_at: string
+  checked_at: string
+  enabled: boolean
+  error?: string
+}
+
 async function doRequest<T>(path: string, options: RequestInit): Promise<T> {
   const res = await fetch(withBase(path), {
     credentials: 'same-origin',
@@ -236,6 +249,12 @@ export const api = {
       { signal: controller.signal },
     ).finally(() => clearTimeout(timer))
   },
+
+  // ---- 版本与更新 ----
+  version: () => request<{ version: string }>('/api/version'),
+  checkUpdate: (force = false) => request<UpdateInfo>(`/api/update${force ? '?force=1' : ''}`),
+  saveUpdateSettings: (enabled: boolean) =>
+    request<{ ok: boolean; enabled: boolean }>('/api/update/settings', { method: 'POST', body: JSON.stringify({ enabled }) }),
 
   // ---- 外部 agent 访问密钥 ----
   listKeyScopes: () => request<ApiKeyScopeDef[]>('/api/keys/scopes'),

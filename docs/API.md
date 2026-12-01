@@ -79,6 +79,22 @@
 | PUT | /api/commands | 全量保存常用命令 |
 | POST | /api/commands/{id}/use | 使用某条命令（计数 +1，用于自动排序） |
 
+## 版本与更新
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | /api/version | 当前版本号 `{version}`（**无需登录**，登录页也要显示） |
+| GET | /api/update | 版本检查结果；`?force=1` 跳过缓存并无视自动检查开关（手动「检查更新」） |
+| POST | /api/update/settings | 开关自动检查更新 `{enabled}` |
+
+版本号唯一来源是 `backend/version`：发版时 CI 用标签经 `-ldflags "-X mook/version.Version=…"` 注入。
+`GET /api/update` 由服务端查询 GitHub 最新 Release（成功缓存 6 小时、失败缓存 30 分钟）；
+自动检查关闭且未带 `force=1` 时不会向 GitHub 发起请求。
+
+```json
+{ "current": "0.4.5", "latest": "0.4.6", "has_update": true, "notes": "…Release 说明（Markdown）…", "url": "https://github.com/NikoYomi/mook/releases/tag/v0.4.6", "published_at": "…", "checked_at": "…", "enabled": true }
+```
+
 ## 备份与还原
 
 | 方法 | 路径 | 说明 |

@@ -8,6 +8,9 @@ import { useAuth } from '../store/auth'
 import { useAi } from '../store/ai'
 import { useCommands } from '../store/commands'
 import { useServers } from '../store/servers'
+import { hasPendingUpdate, useUpdate } from '../store/update'
+import UpdatePanel from '../components/UpdatePanel'
+import VersionText from '../components/VersionText'
 import { useSettings, type ThemeMode } from '../store/settings'
 import { BACKGROUNDS, CYCLE_ORDER, bgStyle } from '../terminal/backgrounds'
 import { friendlyModelName } from '../utils/command'
@@ -611,6 +614,9 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
     )
   }
 
+  // 有未忽略的新版本时，在「关于」菜单项上显示小红点
+  const updatePending = useUpdate(hasPendingUpdate)
+
   const menu: { key: SettingsTab; label: string; icon: typeof SparklesIcon }[] = [
     { key: 'general', label: t('general'), icon: SettingsIcon },
     { key: 'ai', label: t('ai'), icon: SparklesIcon },
@@ -647,6 +653,9 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
               >
                 <Icon size={15} className={active ? 'text-accent' : 'text-faint'} />
                 {item.label}
+                {item.key === 'about' && updatePending && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-danger" aria-label="有新版本" />
+                )}
               </button>
             )
           })}
@@ -1205,9 +1214,11 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
                   className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] text-soft transition-colors duration-150 hover:text-ink"
                 >
                   <GithubIcon size={15} />
-                  v0.4.6
+                  <VersionText />
                 </a>
               </div>
+
+              <UpdatePanel onToast={showToast} />
 
               <div className="grid grid-cols-2 gap-x-6 gap-y-2.5">
                 <div className="flex items-center gap-2.5 text-[12px] text-soft">

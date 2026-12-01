@@ -23,6 +23,7 @@ import {
   TerminalIcon,
   XIcon,
 } from '../components/icons'
+import VersionText from '../components/VersionText'
 
 interface TabInfo {
   key: number
@@ -447,7 +448,7 @@ export default function Terminal({ serverId }: { serverId?: string }) {
         >
           <GithubIcon size={13} />
         </a>
-        <span>v0.4.6</span>
+        <VersionText />
       </footer>
     </div>
   )

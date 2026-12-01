@@ -23,6 +23,7 @@ func NewRouter(cfg *config.Config, db *sql.DB, secret string) http.Handler {
 	mux.HandleFunc("POST /api/setup", handleSetup(db, cfg))
 	mux.HandleFunc("POST /api/login", handleLogin(db, cfg))
 	mux.HandleFunc("POST /api/logout", handleLogout(db))
+	mux.HandleFunc("GET /api/version", handleVersion())
 
 	// ---- 需要登录 ----
 	mux.Handle("GET /api/me", authed(http.HandlerFunc(handleMe(db))))
@@ -52,6 +53,8 @@ func NewRouter(cfg *config.Config, db *sql.DB, secret string) http.Handler {
 	mux.Handle("GET /api/backup", authed(http.HandlerFunc(exportBackup(db, secret))))
 	mux.Handle("POST /api/backup/export", authed(http.HandlerFunc(exportBackupEncrypted(db, secret))))
 	mux.Handle("POST /api/backup/restore", authed(http.HandlerFunc(restoreBackup(db, secret))))
+	mux.Handle("GET /api/update", authed(http.HandlerFunc(handleUpdateCheck(db))))
+	mux.Handle("POST /api/update/settings", authed(http.HandlerFunc(saveUpdateSettings(db))))
 	mux.Handle("GET /ws/terminal", authed(http.HandlerFunc(websocket.HandleTerminal(db, secret))))
 
 	// ---- 访问密钥管理（浏览器侧：仍需登录，用会话 Cookie）----

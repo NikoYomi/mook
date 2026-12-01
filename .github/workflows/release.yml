@@ -68,7 +68,15 @@ jobs:
           GOARCH: arm64
           # modernc.org/sqlite 为纯 Go 实现，关闭 CGO 即可交叉编译
           CGO_ENABLED: "0"
-        run: go build -trimpath -ldflags="-s -w" -o "../build/mook" .
+        # 标签构建时把版本号注入二进制（版本号唯一来源：backend/version）。
+        # 手动触发（非标签）时不注入，沿用代码里的默认值。
+        run: |
+          set -euo pipefail
+          LDFLAGS="-s -w"
+          case "$GITHUB_REF" in
+            refs/tags/v*) LDFLAGS="$LDFLAGS -X mook/version.Version=${GITHUB_REF_NAME#v}" ;;
+          esac
+          go build -trimpath -ldflags="$LDFLAGS" -o "../build/mook" .
 
       - name: Assemble package
         run: |
@@ -151,7 +159,15 @@ jobs:
           GOOS: windows
           GOARCH: amd64
           CGO_ENABLED: "0"
-        run: go build -trimpath -ldflags="-s -w" -o "../build/mook.exe" .
+        # 与 macOS 一致：标签构建时注入版本号。用 bash 以复用同一段脚本。
+        shell: bash
+        run: |
+          set -euo pipefail
+          LDFLAGS="-s -w"
+          case "$GITHUB_REF" in
+            refs/tags/v*) LDFLAGS="$LDFLAGS -X mook/version.Version=${GITHUB_REF_NAME#v}" ;;
+          esac
+          go build -trimpath -ldflags="$LDFLAGS" -o "../build/mook.exe" .
 
       - name: Stage files
         shell: pwsh

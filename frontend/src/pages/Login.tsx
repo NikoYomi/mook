@@ -16,6 +16,7 @@ import {
   LockIcon,
   ShieldIcon,
 } from '../components/icons'
+import VersionText from '../components/VersionText'
 
 export default function Login() {
   const t = useI18n()
@@ -214,7 +215,7 @@ export default function Login() {
         >
           <GithubIcon size={13} />
         </a>
-        <span>v0.4.6</span>
+        <VersionText />
       </footer>
     </div>
   )
