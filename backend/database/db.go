@@ -67,6 +67,12 @@ func migrate(db *sql.DB) error {
 			pinned INTEGER NOT NULL DEFAULT 0,
 			created_at TEXT NOT NULL DEFAULT ''
 		)`,
+		// 常用命令 ↔ 主机 的多对多关联（仅 host_only=1 的命令使用）
+		`CREATE TABLE IF NOT EXISTS common_command_servers (
+			command_id TEXT NOT NULL,
+			server_id INTEGER NOT NULL,
+			PRIMARY KEY (command_id, server_id)
+		)`,
 		// 外部 agent 访问密钥。只存 sha256 摘要，明文仅在创建时返回一次。
 		`CREATE TABLE IF NOT EXISTS api_keys (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -99,6 +105,10 @@ func migrate(db *sql.DB) error {
 		return fmt.Errorf("迁移表结构失败: %w", err)
 	}
 	if err := ensureColumn(db, "common_commands", "pinned", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return fmt.Errorf("迁移表结构失败: %w", err)
+	}
+	// host_only=0 通用（老数据默认值）；=1 仅在关联主机上可见
+	if err := ensureColumn(db, "common_commands", "host_only", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return fmt.Errorf("迁移表结构失败: %w", err)
 	}
 	return nil

@@ -275,9 +275,15 @@ server.tool(
 
 server.tool(
   'list_commands',
-  '列出 Mook 中保存的所有常用命令（含 id、名称、命令内容、分类、使用次数、是否置顶）。',
-  {},
-  handler(async () => call('/api/agent/commands')),
+  '列出 Mook 中保存的常用命令（含 id、名称、命令内容、分类、使用次数、是否置顶、适用范围 scope 与关联主机 server_ids）。' +
+    'scope=global 表示通用（所有主机可用），scope=hosts 表示只在 server_ids 里的主机上可用。' +
+    '传 server_id 时只返回该主机可用的命令（通用 + 关联了该主机的）。',
+  {
+    server_id: z.number().int().positive().optional().describe('只看某台主机可用的命令；不传则返回全部'),
+  },
+  handler(async ({ server_id }) =>
+    call(server_id ? `/api/agent/commands?server_id=${server_id}` : '/api/agent/commands'),
+  ),
 )
 
 server.tool(
@@ -288,6 +294,10 @@ server.tool(
     command: z.string().min(1).describe('实际执行的命令内容'),
     category: z.string().optional().describe('分类，便于分组'),
     pinned: z.boolean().optional().describe('是否置顶'),
+    server_ids: z
+      .array(z.number().int().positive())
+      .optional()
+      .describe('只在这些主机上显示（主机 id 来自 list_servers）。不传或传空数组表示通用命令，所有主机可用'),
   },
   handler(async (args) =>
     call('/api/agent/commands', {
@@ -297,6 +307,7 @@ server.tool(
         command: args.command,
         category: args.category ?? '',
         pinned: args.pinned ?? false,
+        server_ids: args.server_ids ?? [],
       },
     }),
   ),
@@ -311,8 +322,16 @@ server.tool(
     command: z.string().optional().describe('新的命令内容'),
     category: z.string().optional().describe('新的分类'),
     pinned: z.boolean().optional().describe('是否置顶'),
+    scope: z
+      .enum(['global', 'hosts'])
+      .optional()
+      .describe('适用范围：global 改为通用；hosts 改为指定主机。不传表示不改'),
+    server_ids: z
+      .array(z.number().int().positive())
+      .optional()
+      .describe('改为只在这些主机上显示（覆盖原有分配）。不传表示不改'),
   },
-  handler(async ({ command_id, name, command, category, pinned }) =>
+  handler(async ({ command_id, name, command, category, pinned, scope, server_ids }) =>
     call(`/api/agent/commands/${encodeURIComponent(command_id)}`, {
       method: 'PUT',
       body: {
@@ -320,6 +339,9 @@ server.tool(
         command: command ?? '',
         category: category ?? '',
         pinned: pinned ?? false,
+        // 未传的字段不放进请求体：后端据此判断「保持原值」
+        ...(scope !== undefined ? { scope } : {}),
+        ...(server_ids !== undefined ? { server_ids } : {}),
       },
     }),
   ),

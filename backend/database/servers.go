@@ -88,6 +88,9 @@ func DeleteServer(db *sql.DB, id int64) error {
 	if n == 0 {
 		return ErrNotFound
 	}
+	// 解除常用命令与该主机的关联。命令本身保留（仍是「指定主机」范围，
+	// 不会因此变成全局可见），可在命令管理页重新分配或删除。
+	_, _ = db.Exec(`DELETE FROM common_command_servers WHERE server_id = ?`, id)
 	return nil
 }
 
@@ -108,7 +111,10 @@ func ReorderServers(db *sql.DB, ids []int64) error {
 
 // ClearServers 清空全部服务器（用于还原备份）
 func ClearServers(db *sql.DB) error {
-	_, err := db.Exec(`DELETE FROM servers`)
+	if _, err := db.Exec(`DELETE FROM servers`); err != nil {
+		return err
+	}
+	_, err := db.Exec(`DELETE FROM common_command_servers`)
 	return err
 }
 func joinTags(tags []string) string {

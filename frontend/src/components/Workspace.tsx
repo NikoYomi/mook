@@ -7,10 +7,12 @@ import { useCommands } from '../store/commands'
 import { useI18n } from '../utils/i18n'
 import Terminal from '../pages/Terminal'
 import Servers from '../pages/Servers'
+import Commands from '../pages/Commands'
 import SettingsModal, { type SettingsTab } from '../pages/Settings'
 import { friendlyModelName } from '../utils/command'
 import {
   ChevronDownIcon,
+  CommandIcon,
   LogOutIcon,
   ServerIcon,
   SettingsIcon,
@@ -20,10 +22,11 @@ import {
 } from './icons'
 import type { IconProps } from './icons'
 
-type View = 'terminal' | 'servers'
+type View = 'terminal' | 'servers' | 'commands'
 
 function viewOf(pathname: string): View {
   if (pathname.startsWith('/terminal')) return 'terminal'
+  if (pathname.startsWith('/commands')) return 'commands'
   return 'servers'
 }
 
@@ -34,11 +37,12 @@ interface NavItem {
   icon: ComponentType<IconProps>
 }
 
-// 导航顺序：服务器、终端（设置移到右上角）
+// 导航顺序：服务器、终端、命令（设置移到右上角）
 function navItems(t: (k: string) => string): NavItem[] {
   return [
     { key: 'servers', label: t('servers'), to: '/', icon: ServerIcon },
     { key: 'terminal', label: t('terminal'), to: '/terminal', icon: TerminalIcon },
+    { key: 'commands', label: t('commands'), to: '/commands', icon: CommandIcon },
   ]
 }
 
@@ -199,6 +203,7 @@ export default function Workspace() {
           <Terminal serverId={terminalMatch ? terminalMatch[1] : undefined} />
         </div>
         {view === 'servers' && <Servers />}
+        {view === 'commands' && <Commands />}
       </main>
 
       <SettingsModal

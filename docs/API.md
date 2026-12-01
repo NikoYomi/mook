@@ -76,7 +76,10 @@
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | /api/commands | 常用命令列表 |
-| PUT | /api/commands | 全量保存常用命令 |
+| PUT | /api/commands | 全量保存常用命令（仅首次写入默认命令 / 旧版备份还原使用） |
+| POST | /api/commands | 新增一条常用命令：`{id?, name, command, category?, pinned?, scope?, server_ids?}` |
+| PUT | /api/commands/{id} | 整条覆盖一条常用命令（字段同上） |
+| DELETE | /api/commands/{id} | 删除一条常用命令 |
 | POST | /api/commands/{id}/use | 使用某条命令（计数 +1，用于自动排序） |
 
 ## 备份与还原

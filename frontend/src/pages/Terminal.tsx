@@ -356,7 +356,7 @@ export default function Terminal({ serverId }: { serverId?: string }) {
             </div>
             <div className="min-h-0 flex-1">
               {sideTab === 'commands' ? (
-                <CommonCommands onRun={runCommand} />
+                <CommonCommands onRun={runCommand} serverId={activeServerId} />
               ) : (
                 <AiPanel onRun={runCommand} ownerKey={activeTab?.key ?? null} />
               )}

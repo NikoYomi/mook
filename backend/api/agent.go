@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -453,6 +454,22 @@ func agentListCommands(db *sql.DB) http.HandlerFunc {
 		if items == nil {
 			items = []database.CommonCommand{}
 		}
+		// ?server_id=3：只返回在该主机上可用的命令（通用 + 关联了该主机的）
+		if raw := strings.TrimSpace(r.URL.Query().Get("server_id")); raw != "" {
+			sid, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil {
+				logAgent(r, http.StatusBadRequest)
+				writeErr(w, http.StatusBadRequest, "无效的 server_id")
+				return
+			}
+			filtered := make([]database.CommonCommand, 0, len(items))
+			for _, c := range items {
+				if c.Scope == database.ScopeGlobal || containsID(c.ServerIDs, sid) {
+					filtered = append(filtered, c)
+				}
+			}
+			items = filtered
+		}
 		logAgent(r, http.StatusOK)
 		writeJSON(w, http.StatusOK, map[string]any{"commands": items, "count": len(items)})
 	}
@@ -462,10 +479,12 @@ func agentListCommands(db *sql.DB) http.HandlerFunc {
 func agentCreateCommand(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			Name     string `json:"name"`
-			Command  string `json:"command"`
-			Category string `json:"category"`
-			Pinned   bool   `json:"pinned"`
+			Name      string  `json:"name"`
+			Command   string  `json:"command"`
+			Category  string  `json:"category"`
+			Pinned    bool    `json:"pinned"`
+			Scope     string  `json:"scope"`      // global（默认）| hosts
+			ServerIDs []int64 `json:"server_ids"` // 传了主机即视为 hosts
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			logAgent(r, http.StatusBadRequest)
@@ -477,6 +496,13 @@ func agentCreateCommand(db *sql.DB) http.HandlerFunc {
 			Command:  strings.TrimSpace(in.Command),
 			Category: strings.TrimSpace(in.Category),
 			Pinned:   in.Pinned,
+			Scope:     in.Scope,
+			ServerIDs: in.ServerIDs,
+		}
+		if c.Scope != "" && c.Scope != database.ScopeGlobal && c.Scope != database.ScopeHosts {
+			logAgent(r, http.StatusBadRequest)
+			writeErr(w, http.StatusBadRequest, "scope 只能是 global 或 hosts")
+			return
 		}
 		created, err := database.AddCommonCommand(db, c)
 		if err != nil {
@@ -503,10 +529,20 @@ func agentUpdateCommand(db *sql.DB) http.HandlerFunc {
 			Command  string `json:"command"`
 			Category string `json:"category"`
 			Pinned   bool   `json:"pinned"`
+			// 适用范围：两个字段都不传表示保持原值。
+			// scope=global 改为通用；传 server_ids（或 scope=hosts）改为指定主机。
+			Scope     *string  `json:"scope"`
+			ServerIDs *[]int64 `json:"server_ids"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			logAgent(r, http.StatusBadRequest)
 			writeErr(w, http.StatusBadRequest, "请求格式错误")
+			return
+		}
+		// 先校验再写库：避免名称已改、范围却报错的半截更新
+		if in.Scope != nil && *in.Scope != "" && *in.Scope != database.ScopeGlobal && *in.Scope != database.ScopeHosts {
+			logAgent(r, http.StatusBadRequest)
+			writeErr(w, http.StatusBadRequest, "scope 只能是 global 或 hosts")
 			return
 		}
 		updated, err := database.UpdateCommonCommand(db, id, &database.CommonCommand{
@@ -524,6 +560,25 @@ func agentUpdateCommand(db *sql.DB) http.HandlerFunc {
 			logAgent(r, http.StatusInternalServerError)
 			writeErr(w, http.StatusInternalServerError, "更新命令失败")
 			return
+		}
+		if in.Scope != nil || in.ServerIDs != nil {
+			scope := ""
+			if in.Scope != nil {
+				scope = *in.Scope
+			}
+			var ids []int64
+			if in.ServerIDs != nil {
+				ids = *in.ServerIDs
+			} else if scope == database.ScopeHosts {
+				// 只把范围改成 hosts 而没给主机：沿用已关联的主机
+				ids = updated.ServerIDs
+			}
+			updated, err = database.SetCommonCommandScope(db, id, scope, ids)
+			if err != nil {
+				logAgent(r, http.StatusInternalServerError)
+				writeErr(w, http.StatusInternalServerError, "更新命令适用范围失败")
+				return
+			}
 		}
 		logAgent(r, http.StatusOK)
 		writeJSON(w, http.StatusOK, map[string]any{"command": updated})
@@ -576,6 +631,15 @@ func agentUseCommand(db *sql.DB) http.HandlerFunc {
 // ---------------------------------------------------------------------------
 // 复用的小工具
 // ---------------------------------------------------------------------------
+
+func containsID(ids []int64, id int64) bool {
+	for _, x := range ids {
+		if x == id {
+			return true
+		}
+	}
+	return false
+}
 
 // dialServer 按服务器 id 新建一条 SSH 连接。
 //
