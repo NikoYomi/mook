@@ -32,7 +32,7 @@ export default function Modal({ open, title, description, onClose, children, wid
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-x-0 top-0 z-50 flex h-[var(--mook-viewport-height,100dvh)] items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4"
       onClick={handleOutsideClick}
       role="dialog"
       aria-modal="true"
@@ -40,7 +40,7 @@ export default function Modal({ open, title, description, onClose, children, wid
     >
       <div
         ref={boxRef}
-        className={`flex w-full ${WIDTHS[width]} ${height ?? ''} max-h-[90vh] flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl shadow-black/60`}
+        className={`flex w-full min-w-0 ${WIDTHS[width]} ${height ?? ''} max-h-full flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl shadow-black/60`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-4">

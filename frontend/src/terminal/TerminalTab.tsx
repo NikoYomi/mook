@@ -48,6 +48,10 @@ export default function TerminalTab({
   const wrapRef = useRef<HTMLDivElement>(null)
   const elRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
+  const sendKeys = useRef<(data: string) => void>(() => {})
+  const modifiers = useRef({ ctrl: false, alt: false })
+  const [armed, setArmed] = useState(modifiers.current)
+  const [extraKeys, setExtraKeys] = useState(false)
   const [status, setStatus] = useState<Status>('connecting')
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -59,6 +63,31 @@ export default function TerminalTab({
   const termBg = useSettings((s) => s.termBg)
   const termBgImage = useSettings((s) => s.termBgImage)
   const setTermBg = useSettings((s) => s.setTermBg)
+
+  const toggleModifier = (key: 'ctrl' | 'alt') => {
+    modifiers.current = { ...modifiers.current, [key]: !modifiers.current[key] }
+    setArmed(modifiers.current)
+    termRef.current?.focus()
+  }
+
+  const applyModifiers = (data: string) => {
+    const { ctrl, alt } = modifiers.current
+    if (!ctrl && !alt) return data
+    modifiers.current = { ctrl: false, alt: false }
+    setArmed(modifiers.current)
+    if ([...data].length !== 1) return data
+    const key = data.toUpperCase()
+    const code = key.charCodeAt(0)
+    const control = ctrl && key.length === 1 && code >= 64 && code <= 95
+      ? String.fromCharCode(code - 64)
+      : ctrl && data === ' ' ? '\x00' : ctrl && data === '?' ? '\x7f' : data
+    return alt ? '\x1b' + control : control
+  }
+
+  const sendArrow = (key: string) => {
+    const mode = termRef.current?.modes.applicationCursorKeysMode
+    sendKeys.current((mode ? '\x1bO' : '\x1b[') + key)
+  }
 
   const cycleBackground = () => {
     const order = CYCLE_ORDER
@@ -372,11 +401,13 @@ export default function TerminalTab({
     const scrollDisposer = term.onScroll(() => syncSel())
     const resizeDisposer = term.onResize(() => syncSel())
 
-    const dataDisposer = term.onData((d) => {
+    const transmit = (d: string) => {
       // 记录可显示字符作为回显匹配目标（忽略控制序列）
       for (const c of d) if (isPrintable(c)) echoTarget += c
       send({ type: 'input', data: d })
-    })
+    }
+    sendKeys.current = transmit
+    const dataDisposer = term.onData((data) => transmit(applyModifiers(data)))
 
     // Ctrl/Cmd + Shift + C 复制选中内容，Shift + V 粘贴（不发送到远端）。
     // xterm 5.x 该 API 返回 void，会随 term.dispose() 一并清理。
@@ -417,6 +448,7 @@ export default function TerminalTab({
       ws.close()
       term.dispose()
       termRef.current = null
+      sendKeys.current = () => {}
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverId, retry, tabKey, registerExec, unregisterExec])
@@ -492,7 +524,7 @@ export default function TerminalTab({
       {/* 左右留白，避免终端输出贴边 */}
       <div
         ref={wrapRef}
-        className="relative min-h-0 flex-1 px-3 py-1.5"
+        className="relative min-h-0 flex-1 overflow-hidden px-1.5 py-1 sm:px-3 sm:py-1.5"
         style={bgStyle(termBg, termBgImage)}
       >
         <div ref={elRef} className="h-full w-full" />
@@ -512,6 +544,49 @@ export default function TerminalTab({
               <CopyIcon size={14} />
             )}
           </button>
+        )}
+      </div>
+      <div
+        className="terminal-touch-keys shrink-0 border-t border-line bg-panel"
+        role="group"
+        aria-label="终端快捷键 / Terminal keys"
+        onMouseDown={(event) => {
+          // Keep the terminal textarea focused while using the toolbar.
+          if ((event.target as HTMLElement).closest('button')) event.preventDefault()
+        }}
+      >
+        <div className="terminal-key-primary">
+          <div className="terminal-key-row">
+            <button type="button" onClick={() => termRef.current?.focus()} aria-label="打开键盘 / Open keyboard">⌨</button>
+            <button type="button" disabled={status !== 'connected'} aria-pressed={armed.ctrl} onClick={() => toggleModifier('ctrl')}>Ctrl</button>
+            <button type="button" disabled={status !== 'connected'} aria-pressed={armed.alt} onClick={() => toggleModifier('alt')}>Alt</button>
+            <button type="button" disabled={status !== 'connected'} onClick={() => sendKeys.current('\x1b')}>Esc</button>
+            <button type="button" disabled={status !== 'connected'} onClick={() => sendKeys.current('\t')}>Tab</button>
+            <button type="button" disabled={status !== 'connected'} onClick={() => sendKeys.current('\x03')}>Ctrl+C</button>
+            <button type="button" aria-expanded={extraKeys} aria-label="更多按键 / More keys" onClick={() => setExtraKeys((open) => !open)}>⋯</button>
+          </div>
+          <div className="terminal-key-row">
+            {([['←', 'D', 'Left'], ['↑', 'A', 'Up'], ['↓', 'B', 'Down'], ['→', 'C', 'Right']] as const).map(([label, key, name]) => (
+              <button type="button" key={key} disabled={status !== 'connected'} aria-label={name} onClick={() => sendArrow(key)}>{label}</button>
+            ))}
+            <button type="button" disabled={status !== 'connected'} aria-label="Backspace" onClick={() => sendKeys.current('\x7f')}>⌫</button>
+            <button type="button" disabled={status !== 'connected'} aria-label="Enter" onClick={() => sendKeys.current('\r')}>↵</button>
+          </div>
+        </div>
+        {extraKeys && (
+          <>
+            <div className="terminal-key-row">
+              {([['Ctrl+A', '\x01'], ['Ctrl+D', '\x04'], ['Ctrl+E', '\x05'], ['Ctrl+L', '\x0c'], ['Ctrl+R', '\x12'], ['Ctrl+U', '\x15'], ['Ctrl+Z', '\x1a'], ['Home', '\x1b[H'], ['End', '\x1b[F'], ['PgUp', '\x1b[5~'], ['PgDn', '\x1b[6~'], ['Del', '\x1b[3~']] as const)
+                .map(([label, data]) => (
+                  <button type="button" key={label} disabled={status !== 'connected'} onClick={() => sendKeys.current(data)}>{label}</button>
+                ))}
+            </div>
+            <div className="terminal-key-row">
+              {['/', '-', '_', '.', '~', '|', ':', ';', '$', '&', '*', '=', '`', "'", '"', '\\', '<', '>', '[', ']', '{', '}', '(', ')'].map((key) => (
+                <button type="button" key={key} disabled={status !== 'connected'} onClick={() => sendKeys.current(applyModifiers(key))}>{key}</button>
+              ))}
+            </div>
+          </>
         )}
       </div>
     </div>

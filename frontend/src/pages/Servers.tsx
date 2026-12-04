@@ -122,8 +122,8 @@ export default function Servers() {
             {servers.length} 台
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="relative">
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+          <div className="relative min-w-0 flex-1">
             <SearchIcon
               size={14}
               className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint"
@@ -132,12 +132,12 @@ export default function Servers() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜索名称 / 地址 / 标签…"
-              className="input w-64 py-1.5 pl-8 text-[13px]"
+              className="input min-h-11 w-full py-1.5 pl-8 text-base sm:min-h-0 sm:w-64 sm:text-[13px]"
               aria-label="搜索服务器"
             />
           </div>
           <button
-            className="btn-primary"
+            className="btn-primary min-h-11 shrink-0 whitespace-nowrap sm:min-h-0"
             onClick={() => {
               setEditing(undefined)
               setFormOpen(true)
