@@ -32,6 +32,7 @@ interface TabInfo {
 
 const LS_TABS = 'mook.terminal.tabs'
 const LS_ACTIVE = 'mook.terminal.active'
+const desktopPanels = '(min-width: 1024px) and (min-height: 500px)'
 
 function loadTabs(): TabInfo[] {
   try {
@@ -67,12 +68,35 @@ export default function Terminal({ serverId }: { serverId?: string }) {
   const [leftTab, setLeftTab] = useState<'info' | 'files'>('info')
   // 右侧栏：默认打开并显示「常用命令」
   const [sideOpen, setSideOpen] = useState(true)
+  const [desktop, setDesktop] = useState(() => window.matchMedia(desktopPanels).matches)
+  const [drawer, setDrawer] = useState<'left' | 'right' | null>(null)
+  const showLeft = desktop ? leftOpen : drawer === 'left'
+  const showRight = desktop ? sideOpen : drawer === 'right'
   const [sideTab, setSideTab] = useState<'commands' | 'ai'>('commands')
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null)
 
   const keyRef = useRef(0)
   const execRef = useRef<Map<number, (cmd: string) => boolean>>(new Map())
   const toastTimer = useRef<number | undefined>(undefined)
+
+  useEffect(() => {
+    const media = window.matchMedia(desktopPanels)
+    const update = () => {
+      setDesktop(media.matches)
+      setDrawer(null)
+    }
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+
+  useEffect(() => {
+    if (!drawer) return
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDrawer(null)
+    }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [drawer])
 
   useEffect(() => {
     load()
@@ -182,14 +206,16 @@ export default function Terminal({ serverId }: { serverId?: string }) {
   return (
     <div className="flex h-full flex-col bg-canvas">
       {/* 标签栏 */}
-      <div className="flex h-10 shrink-0 items-stretch border-b border-line bg-panel/90">
+      <div className="flex h-11 shrink-0 items-stretch border-b border-line bg-panel/90 lg:h-10">
         <div className="flex shrink-0 items-center border-r border-line px-1.5">
           <button
-            onClick={() => setLeftOpen((v) => !v)}
+            onClick={() => desktop ? setLeftOpen((v) => !v) : setDrawer(showLeft ? null : 'left')}
+            aria-label={t('serverInfo') + ' / ' + t('fileManager')}
+            aria-expanded={showLeft}
             className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors duration-150 ${
-              leftOpen ? 'bg-raise text-accent' : 'text-soft hover:bg-panel-2 hover:text-ink'
+              showLeft ? 'bg-raise text-accent' : 'text-soft hover:bg-panel-2 hover:text-ink'
             }`}
-            title={leftOpen ? '收起左侧栏（服务器信息 / 文件）' : '展开左侧栏（服务器信息 / 文件）'}
+            title={showLeft ? '收起左侧栏（服务器信息 / 文件）' : '展开左侧栏（服务器信息 / 文件）'}
           >
             <PanelLeftIcon size={15} />
           </button>
@@ -237,11 +263,13 @@ export default function Terminal({ serverId }: { serverId?: string }) {
 
         <div className="flex shrink-0 items-center border-l border-line px-1.5">
           <button
-            onClick={() => setSideOpen((v) => !v)}
+            onClick={() => desktop ? setSideOpen((v) => !v) : setDrawer(showRight ? null : 'right')}
+            aria-label={t('commonCommands') + ' / AI'}
+            aria-expanded={showRight}
             className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors duration-150 ${
-              sideOpen ? 'bg-raise text-accent' : 'text-soft hover:bg-panel-2 hover:text-ink'
+              showRight ? 'bg-raise text-accent' : 'text-soft hover:bg-panel-2 hover:text-ink'
             }`}
-            title={sideOpen ? '收起右侧栏（常用命令 / AI）' : '展开右侧栏（常用命令 / AI）'}
+            title={showRight ? '收起右侧栏（常用命令 / AI）' : '展开右侧栏（常用命令 / AI）'}
           >
             <PanelRightIcon size={15} />
           </button>
@@ -249,10 +277,13 @@ export default function Terminal({ serverId }: { serverId?: string }) {
       </div>
 
       {/* 主体 */}
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {!desktop && drawer && (
+          <button type="button" aria-label={t('close')} className="absolute inset-0 z-30 bg-black/55" onClick={() => setDrawer(null)} />
+        )}
         {/* 左侧栏：服务器信息 + 文件管理 */}
-        {leftOpen && (
-          <aside className="flex w-72 shrink-0 flex-col border-r border-line bg-panel">
+        {showLeft && (
+          <aside className={`flex w-72 shrink-0 flex-col border-r border-line bg-panel ${desktop ? '' : 'absolute inset-y-0 left-0 z-40 max-w-[calc(100%-3rem)] shadow-xl'}`}>
             <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-line p-2">
               <button
                 onClick={() => setLeftTab('info')}
@@ -326,8 +357,8 @@ export default function Terminal({ serverId }: { serverId?: string }) {
         </div>
 
         {/* 右侧栏：常用命令（默认）+ AI 助手 */}
-        {sideOpen && (
-          <aside className="flex w-[20rem] shrink-0 flex-col border-l border-line bg-panel">
+        {showRight && (
+          <aside className={`flex w-[20rem] shrink-0 flex-col border-l border-line bg-panel ${desktop ? '' : 'absolute inset-y-0 right-0 z-40 max-w-[calc(100%-3rem)] shadow-xl'}`}>
             <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-line p-2">
               <button
                 onClick={() => setSideTab('commands')}
@@ -396,7 +427,7 @@ export default function Terminal({ serverId }: { serverId?: string }) {
                   <ServerIcon size={15} className="shrink-0 text-accent" />
                   <span className="truncate font-medium text-ink">{s.name}</span>
                 </span>
-                <span className="shrink-0 font-mono text-[11px] text-faint">
+                <span className="hidden max-w-[45%] truncate font-mono text-[11px] text-faint sm:inline">
                   {s.username}@{s.host}:{s.port}
                 </span>
               </button>

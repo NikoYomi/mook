@@ -40,6 +40,25 @@ export default function App() {
     init()
   }, [init])
 
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const root = document.documentElement
+    const resize = () => {
+      if (viewport.scale === 1 && viewport.height < window.innerHeight) {
+        root.style.setProperty('--mook-viewport-height', `${viewport.height}px`)
+      } else {
+        root.style.removeProperty('--mook-viewport-height')
+      }
+    }
+    resize()
+    viewport.addEventListener('resize', resize)
+    return () => {
+      viewport.removeEventListener('resize', resize)
+      root.style.removeProperty('--mook-viewport-height')
+    }
+  }, [])
+
   const theme = useSettings((s) => s.theme)
   useEffect(() => {
     applyTheme(theme)
