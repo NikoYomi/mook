@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { SendIcon } from './icons'
 
 interface InlineNode {
@@ -196,7 +197,7 @@ const HEAD_SIZES = ['text-lg font-semibold', 'text-base font-semibold', 'text-[1
 
 /** 轻量 markdown 渲染：标题/列表/引用/分隔线/代码块(点击发送到终端)，零外部依赖 */
 export default function AiMarkdown({ text, onSend }: { text: string; onSend?: (cmd: string) => void }) {
-  const blocks = parseBlocks(text)
+  const blocks = useMemo(() => parseBlocks(text), [text])
   return (
     <div className="space-y-1.5 text-xs leading-relaxed text-soft">
       {blocks.map((b, i) => {
