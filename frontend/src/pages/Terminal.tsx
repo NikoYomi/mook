@@ -213,15 +213,23 @@ export default function Terminal({ serverId }: { serverId?: string }) {
               key={t.key}
               onClick={() => setActive(i)}
               onKeyDown={(e) => {
+                // 忽略来自标签内关闭按钮等子元素的按键事件
+                if (e.target !== e.currentTarget) return
+                const list = e.currentTarget.parentElement
+                const tabEls = list ? Array.from(list.querySelectorAll<HTMLElement>('[role="tab"]')) : []
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault()
                   setActive(i)
                 } else if (e.key === 'ArrowRight') {
                   e.preventDefault()
-                  setActive((i + 1) % tabs.length)
+                  const n = (i + 1) % tabs.length
+                  setActive(n)
+                  tabEls[n]?.focus()
                 } else if (e.key === 'ArrowLeft') {
                   e.preventDefault()
-                  setActive((i - 1 + tabs.length) % tabs.length)
+                  const n = (i - 1 + tabs.length) % tabs.length
+                  setActive(n)
+                  tabEls[n]?.focus()
                 }
               }}
               role="tab"

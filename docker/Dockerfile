@@ -26,18 +26,20 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/mook ./cmd/mook
 
 # ---------- 阶段 3：运行 ----------
 FROM ${BASE_IMAGE}/alpine:3.24
-RUN apk add --no-cache ca-certificates tzdata wget \
+RUN apk add --no-cache ca-certificates tzdata wget su-exec \
     && addgroup -S mook \
     && adduser -S -G mook -u 10001 mook \
     && mkdir -p /data \
     && chown mook:mook /data
 WORKDIR /app
 COPY --from=backend /out/mook /app/mook
+COPY docker/entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
 ENV MOOK_PORT=5866
 ENV MOOK_DATA=/data
 EXPOSE 5866
 VOLUME ["/data"]
-USER mook
+# 入口脚本以 root 启动时先修正数据/Socket 目录属主（兼容旧数据卷与 fnOS 绑定目录），再降权到 mook 运行
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget -q -O /dev/null http://127.0.0.1:5866/api/setup/status || exit 1
-ENTRYPOINT ["/app/mook"]
+  CMD wget -q -O /dev/null "http://127.0.0.1:${MOOK_PORT:-5866}/api/setup/status" || exit 1
+ENTRYPOINT ["/app/entrypoint.sh"]

@@ -90,9 +90,9 @@ func recoverer(next http.Handler) http.Handler {
 }
 
 const (
-	defaultBodyLimit = 2 << 20  // 2 MiB for JSON requests
-	uploadBodyLimit  = 64 << 20 // 64 MiB multipart upload
-	restoreBodyLimit = 32 << 20 // 32 MiB backup restore
+	defaultBodyLimit = 16 << 20  // 16 MiB for JSON requests (AI logs / agent file writes)
+	uploadBodyLimit  = 512 << 20 // 512 MiB multipart upload (memory threshold 64 MiB spills to disk)
+	restoreBodyLimit = 256 << 20 // 256 MiB backup restore
 )
 
 // bodyLimit caps request body size per route to avoid unbounded memory use.

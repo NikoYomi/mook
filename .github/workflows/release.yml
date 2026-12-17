@@ -322,6 +322,7 @@ jobs:
           echo "FPK_NAME=mook-v${VER}-fnos-x86-arm.fpk" >> "$GITHUB_ENV"
           sed -i "s/^version=.*/version=${VER}/" fnos/manifest
           sed -i "s|image: nikoyomi/mook:.*|image: nikoyomi/mook:${VER}|" fnos/app/docker/docker-compose.yaml
+          sed -i "s|^IMAGE=\"nikoyomi/mook:.*\"|IMAGE=\"nikoyomi/mook:${VER}\"|" fnos/cmd/install_callback fnos/cmd/upgrade_callback
           grep '^version=' fnos/manifest
 
       # 注意：fnpack 打包失败时仍会返回 exit 0（例如缺少 cmd/ 生命周期脚本），

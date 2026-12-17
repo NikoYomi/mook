@@ -22,6 +22,7 @@ export default function DataTab({ showToast }: Props) {
   const [pendingImportData, setPendingImportData] = useState<string | null>(null)
 
   const replaceCommands = useCommands((s) => s.replace)
+  const initCommands = useCommands((s) => s.init)
   const loadServers = useServers((s) => s.load)
   const refreshAi = useAi((s) => s.refresh)
 
@@ -98,7 +99,7 @@ export default function DataTab({ showToast }: Props) {
     setPwdBusy(true)
     try {
       const res = await api.restoreBackup({ password: pwd, data: pendingImportData })
-      await Promise.all([loadServers(), refreshAi()])
+      await Promise.all([loadServers(), refreshAi(), initCommands()])
       setPwdModal(null)
       setPendingImportData(null)
       showToast(`还原成功：${res.servers_restored} 台服务器、AI 设置与常用命令已恢复`)
@@ -132,7 +133,7 @@ export default function DataTab({ showToast }: Props) {
         }))
       replaceCommands(cmds)
     }
-    await Promise.all([loadServers(), refreshAi()])
+    await Promise.all([loadServers(), refreshAi(), initCommands()])
     const cmdCount = Array.isArray(data.common_commands) ? data.common_commands.length : 0
     showToast(
       `还原成功：${res.servers_restored} 台服务器、AI 设置${cmdCount > 0 ? `、${cmdCount} 条常用命令` : ''}已恢复`,

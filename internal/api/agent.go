@@ -160,6 +160,7 @@ func (s *Server) handleAgentUpdateServer(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	s.pool.Invalidate(id)
+	s.dropCPUSample(id)
 	logAgent(r, http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{"server": toAgentServer(updated)})
 }

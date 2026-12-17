@@ -237,6 +237,27 @@ func decryptAISettings(settings map[string]string, secret string) {
 			}
 		}
 	}
+	// 自定义厂商记录中的 api_key 密文同样解密为明文
+	if raw := settings[keyCustomProviders]; raw != "" {
+		var list []CustomProvider
+		if json.Unmarshal([]byte(raw), &list) == nil {
+			changed := false
+			for i := range list {
+				if list[i].APIKey == "" {
+					continue
+				}
+				if pt, err := crypto.Decrypt(secret, list[i].APIKey); err == nil {
+					list[i].APIKey = pt
+					changed = true
+				}
+			}
+			if changed {
+				if b, err := json.Marshal(list); err == nil {
+					settings[keyCustomProviders] = string(b)
+				}
+			}
+		}
+	}
 }
 
 func reencryptAISetting(secret, key, val string) string {
@@ -263,6 +284,27 @@ func reencryptAISetting(secret, key, val string) string {
 			}
 			if changed {
 				if b, err := json.Marshal(m); err == nil {
+					return string(b)
+				}
+			}
+		}
+	case keyCustomProviders:
+		var list []CustomProvider
+		if json.Unmarshal([]byte(val), &list) == nil {
+			changed := false
+			for i := range list {
+				if list[i].APIKey == "" {
+					continue
+				}
+				if _, err := crypto.Decrypt(secret, list[i].APIKey); err == nil {
+					changed = true
+				} else if enc, err := crypto.Encrypt(secret, list[i].APIKey); err == nil {
+					list[i].APIKey = enc
+					changed = true
+				}
+			}
+			if changed {
+				if b, err := json.Marshal(list); err == nil {
 					return string(b)
 				}
 			}

@@ -33,9 +33,18 @@ export default function Modal({ open, title, description, onClose, children, wid
           'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ),
       ).filter((el) => el.offsetParent !== null)
-    const first = focusables()[0]
-    ;(first ?? box).focus()
+    const isTopmost = () => {
+      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]')
+      return dialogs.length === 0 || dialogs[dialogs.length - 1] === box
+    }
+    // 子元素自带 autoFocus（如输入框）时不抢焦点
+    if (!box.contains(document.activeElement)) {
+      const first = focusables()[0]
+      ;(first ?? box).focus()
+    }
     const onKey = (e: KeyboardEvent) => {
+      // 仅最上层弹窗响应 Esc / 焦点陷阱（嵌套的自定义 portal 弹窗在后打开，DOM 顺序更靠后）
+      if (!isTopmost()) return
       if (e.key === 'Escape') {
         e.stopPropagation()
         onCloseRef.current()

@@ -54,11 +54,8 @@ export default function ServerInfo({
     let stop = false
     let timer: number | undefined
     const load = async () => {
-      // 页面不可见时暂停请求，恢复可见后下一轮立即继续
-      if (document.hidden) {
-        timer = window.setTimeout(load, POLL_MS)
-        return
-      }
+      // 页面不可见时暂停轮询；visibilitychange 恢复可见后立即继续
+      if (document.hidden) return
       try {
         const s = await api.serverStats(serverId)
         if (stop) return
@@ -78,10 +75,18 @@ export default function ServerInfo({
         if (!stop) timer = window.setTimeout(load, POLL_MS)
       }
     }
+    const onVisibility = () => {
+      if (!document.hidden && !stop) {
+        window.clearTimeout(timer)
+        void load()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
     load()
     return () => {
       stop = true
       window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [serverId])
 

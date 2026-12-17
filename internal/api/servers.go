@@ -94,6 +94,7 @@ func (s *Server) handleUpdateServer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.pool.Invalidate(id)
+	s.dropCPUSample(id)
 	log.Printf("[server] 更新服务器 #%d %q", updated.ID, updated.Name)
 	writeJSON(w, http.StatusOK, toAPIServer(updated))
 }
