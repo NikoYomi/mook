@@ -1,0 +1,26 @@
+# 数据与密钥
+data/
+*.db
+*.db-journal
+secret.key
+
+# 前端
+frontend/node_modules/
+frontend/dist/
+
+# MCP 服务器（Node）
+mcp/node_modules/
+mcp/npm-debug.log*
+
+# Go 构建产物
+backend/mook
+backend/*.exe
+build/
+
+# 飞牛 fnOS 应用包构建产物（fnpack build 生成，不入库）
+*.fpk
+fnos/*.fpk
+
+# 系统
+.DS_Store
+Thumbs.db
