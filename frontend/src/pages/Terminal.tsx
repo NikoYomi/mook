@@ -23,6 +23,7 @@ import {
   TerminalIcon,
   XIcon,
 } from '../components/icons'
+import { APP_VERSION } from '../version'
 
 interface TabInfo {
   key: number
@@ -62,17 +63,25 @@ export default function Terminal({ serverId }: { serverId?: string }) {
     }
   })
   const [pickerOpen, setPickerOpen] = useState(false)
+  // 移动端（<md）默认收起左右侧栏，避免挤占终端区域
+  const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
   // 左侧栏：默认打开，显示服务器信息 / 文件管理
-  const [leftOpen, setLeftOpen] = useState(true)
+  const [leftOpen, setLeftOpen] = useState(!isMobile)
   const [leftTab, setLeftTab] = useState<'info' | 'files'>('info')
   // 右侧栏：默认打开并显示「常用命令」
-  const [sideOpen, setSideOpen] = useState(true)
+  const [sideOpen, setSideOpen] = useState(!isMobile)
   const [sideTab, setSideTab] = useState<'commands' | 'ai'>('commands')
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null)
 
-  const keyRef = useRef(0)
+  // 从持久化标签的最大 key 之后开始分配，避免刷新恢复后与已有 key 冲突
+  const keyRef = useRef<number>(Math.max(0, ...tabs.map((t) => t.key)) + 1)
+  const tabsRef = useRef(tabs)
   const execRef = useRef<Map<number, (cmd: string) => boolean>>(new Map())
   const toastTimer = useRef<number | undefined>(undefined)
+
+  useEffect(() => {
+    tabsRef.current = tabs
+  }, [tabs])
 
   useEffect(() => {
     load()
@@ -94,31 +103,34 @@ export default function Terminal({ serverId }: { serverId?: string }) {
     }
   }, [active])
 
+  const showToast = useCallback((msg: string, type: 'ok' | 'err' = 'ok') => {
+    setToast({ type, msg })
+    window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(null), 2600)
+  }, [])
+  const handleInfoError = useCallback((msg: string) => showToast(msg, 'err'), [showToast])
+
+  const openTab = useCallback((sid: number, name: string) => {
+    const prev = tabsRef.current
+    const idx = prev.findIndex((t) => t.serverId === sid)
+    if (idx >= 0) {
+      setActive(idx)
+      return
+    }
+    const key = keyRef.current++
+    const next = [...prev, { key, serverId: sid, name }]
+    tabsRef.current = next
+    setTabs(next)
+    setActive(next.length - 1)
+  }, [])
+
   // 根据 URL 中的 serverId 打开/激活标签（首次进入与跨服务器跳转）
   useEffect(() => {
     if (serverId && servers.length > 0) {
       const s = servers.find((x) => x.id === Number(serverId))
       if (s) openTab(s.id, s.name)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverId, servers])
-
-  const showToast = useCallback((msg: string, type: 'ok' | 'err' = 'ok') => {
-    setToast({ type, msg })
-    window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(null), 2600)
-  }, [])
-
-  const openTab = (sid: number, name: string) => {
-    const idx = tabs.findIndex((t) => t.serverId === sid)
-    if (idx >= 0) {
-      setActive(idx)
-      return
-    }
-    keyRef.current += 1
-    setTabs((prev) => [...prev, { key: keyRef.current, serverId: sid, name }])
-    setActive(tabs.length)
-  }
+  }, [serverId, servers, openTab])
 
   const closeTab = (key: number) => {
     const idx = tabs.findIndex((t) => t.key === key)
@@ -195,12 +207,25 @@ export default function Terminal({ serverId }: { serverId?: string }) {
           </button>
         </div>
 
-        <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto">
+        <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto" role="tablist" aria-label="终端标签">
           {tabs.map((t, i) => (
             <div
               key={t.key}
               onClick={() => setActive(i)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  setActive(i)
+                } else if (e.key === 'ArrowRight') {
+                  e.preventDefault()
+                  setActive((i + 1) % tabs.length)
+                } else if (e.key === 'ArrowLeft') {
+                  e.preventDefault()
+                  setActive((i - 1 + tabs.length) % tabs.length)
+                }
+              }}
               role="tab"
+              tabIndex={i === active ? 0 : -1}
               aria-selected={i === active}
               className={`group flex shrink-0 cursor-pointer items-center gap-2 border-r border-line px-3.5 text-[13px] transition-colors duration-150 ${
                 i === active
@@ -249,10 +274,20 @@ export default function Terminal({ serverId }: { serverId?: string }) {
       </div>
 
       {/* 主体 */}
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
+        {(leftOpen || sideOpen) && (
+          <div
+            className="absolute inset-0 z-20 bg-black/50 md:hidden"
+            onClick={() => {
+              setLeftOpen(false)
+              setSideOpen(false)
+            }}
+            aria-hidden="true"
+          />
+        )}
         {/* 左侧栏：服务器信息 + 文件管理 */}
         {leftOpen && (
-          <aside className="flex w-72 shrink-0 flex-col border-r border-line bg-panel">
+          <aside className="absolute inset-y-0 left-0 z-30 flex w-72 max-w-[85vw] shrink-0 flex-col border-r border-line bg-panel md:static md:z-auto md:max-w-none">
             <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-line p-2">
               <button
                 onClick={() => setLeftTab('info')}
@@ -281,7 +316,7 @@ export default function Terminal({ serverId }: { serverId?: string }) {
             </div>
             <div className="min-h-0 flex-1">
               {leftTab === 'info' ? (
-                <ServerInfo serverId={activeServerId} onError={(msg) => showToast(msg, 'err')} />
+                <ServerInfo serverId={activeServerId} onError={handleInfoError} />
               ) : (
                 <FileManager serverId={activeServerId} />
               )}
@@ -327,7 +362,7 @@ export default function Terminal({ serverId }: { serverId?: string }) {
 
         {/* 右侧栏：常用命令（默认）+ AI 助手 */}
         {sideOpen && (
-          <aside className="flex w-[20rem] shrink-0 flex-col border-l border-line bg-panel">
+          <aside className="absolute inset-y-0 right-0 z-30 flex w-[20rem] max-w-[85vw] shrink-0 flex-col border-l border-line bg-panel md:static md:z-auto md:max-w-none">
             <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-line p-2">
               <button
                 onClick={() => setSideTab('commands')}
@@ -447,7 +482,7 @@ export default function Terminal({ serverId }: { serverId?: string }) {
         >
           <GithubIcon size={13} />
         </a>
-        <span>v0.4.6</span>
+        <span>v{APP_VERSION}</span>
       </footer>
     </div>
   )

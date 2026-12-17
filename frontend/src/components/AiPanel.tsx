@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { api } from '../api/client'
 import { useAiPanel, panelKey } from '../store/aiPanel'
 import AiMarkdown from './AiMarkdown'
@@ -16,6 +17,19 @@ export default function AiPanel({ onRun, ownerKey }: Props) {
   const error = useAiPanel((s) => s.byKey[key]?.error ?? '')
   const busy = useAiPanel((s) => s.byKey[key]?.busy ?? false)
   const setState = useAiPanel((s) => s.setState)
+  const abortRef = useRef<AbortController | null>(null)
+
+  // 切换标签/关闭面板时取消进行中的分析请求，避免旧响应回写
+  useEffect(() => {
+    return () => {
+      if (abortRef.current) {
+        abortRef.current.abort()
+        abortRef.current = null
+        const cur = useAiPanel.getState().byKey[panelKey(ownerKey)]
+        if (cur) setState(ownerKey, { busy: false })
+      }
+    }
+  }, [ownerKey, setState])
 
   async function run() {
     setState(ownerKey, { error: '', output: '' })
@@ -23,14 +37,19 @@ export default function AiPanel({ onRun, ownerKey }: Props) {
       setState(ownerKey, { error: '请先粘贴日志或命令输出' })
       return
     }
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
     setState(ownerKey, { busy: true })
     try {
-      const res = await api.aiAnalyze(input)
+      const res = await api.aiAnalyze(input, controller.signal)
+      if (controller.signal.aborted) return
       setState(ownerKey, { output: res.result })
     } catch (err) {
+      if (controller.signal.aborted) return
       setState(ownerKey, { error: err instanceof Error ? err.message : '调用失败' })
     } finally {
-      setState(ownerKey, { busy: false })
+      if (!controller.signal.aborted) setState(ownerKey, { busy: false })
     }
   }
 

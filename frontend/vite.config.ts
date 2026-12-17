@@ -8,6 +8,26 @@ export default defineConfig(({ command }) => ({
   // 开发服务器仍使用根路径，保证原有代理与热更新行为不变。
   base: command === 'build' ? './' : '/',
   plugins: [react(), tailwindcss()],
+  build: {
+    // 构建产物输出到 web/dist，由 Go 后端通过 go:embed 内嵌为单二进制
+    outDir: '../web/dist',
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/xterm')) return 'xterm'
+          if (
+            id.includes('node_modules/react') ||
+            id.includes('node_modules/scheduler') ||
+            id.includes('node_modules/zustand')
+          ) {
+            return 'vendor'
+          }
+          return undefined
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

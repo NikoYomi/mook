@@ -10,6 +10,7 @@ import { formatDateTime } from '../utils/command'
 import {
   AlertIcon,
   CheckCircleIcon,
+  ChevronDownIcon,
   GithubIcon,
   GripVerticalIcon,
   HistoryIcon,
@@ -22,6 +23,7 @@ import {
   TerminalIcon,
   TrashIcon,
 } from '../components/icons'
+import { APP_VERSION } from '../version'
 
 export default function Servers() {
   const t = useI18n()
@@ -103,6 +105,23 @@ export default function Servers() {
     next.splice(to, 0, moved)
     setDragId(null)
     setOverId(null)
+    try {
+      await reorder(next)
+      showToast('排序已保存')
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '保存排序失败', 'err')
+    }
+  }
+
+  // 键盘/按钮排序：把服务器上移或下移一位（拖拽之外的替代操作）
+  async function moveServer(id: number, delta: number) {
+    const ids = servers.map((s) => s.id)
+    const from = ids.indexOf(id)
+    const to = from + delta
+    if (from < 0 || to < 0 || to >= ids.length) return
+    const next = [...ids]
+    const [moved] = next.splice(from, 1)
+    next.splice(to, 0, moved)
     try {
       await reorder(next)
       showToast('排序已保存')
@@ -236,13 +255,35 @@ export default function Servers() {
                       {s.auth_type === 'key' ? '私钥' : '密码'}
                     </span>
                     {!searching && (
-                      <span
-                        className="flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md text-faint transition-colors duration-150 hover:bg-panel-2 hover:text-ink active:cursor-grabbing"
-                        title="按住拖动排序"
-                        aria-label={`拖动排序 ${s.name}`}
-                      >
-                        <GripVerticalIcon size={14} />
-                      </span>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void moveServer(s.id, -1)}
+                          disabled={servers.findIndex((x) => x.id === s.id) === 0}
+                          className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint transition-colors duration-150 hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
+                          title="上移"
+                          aria-label={`上移 ${s.name}`}
+                        >
+                          <ChevronDownIcon size={14} className="rotate-180" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void moveServer(s.id, 1)}
+                          disabled={servers.findIndex((x) => x.id === s.id) === servers.length - 1}
+                          className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint transition-colors duration-150 hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
+                          title="下移"
+                          aria-label={`下移 ${s.name}`}
+                        >
+                          <ChevronDownIcon size={14} />
+                        </button>
+                        <span
+                          className="flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md text-faint transition-colors duration-150 hover:bg-panel-2 hover:text-ink active:cursor-grabbing"
+                          title="按住拖动排序"
+                          aria-label={`拖动排序 ${s.name}`}
+                        >
+                          <GripVerticalIcon size={14} />
+                        </span>
+                      </>
                     )}
                   </div>
                 </div>
@@ -322,7 +363,7 @@ export default function Servers() {
         >
           <GithubIcon size={13} />
         </a>
-        <span>v0.4.6</span>
+        <span>v{APP_VERSION}</span>
       </footer>
 
       <Modal

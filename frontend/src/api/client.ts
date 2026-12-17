@@ -136,6 +136,14 @@ async function doRequest<T>(path: string, options: RequestInit): Promise<T> {
     ...options,
   })
   if (!res.ok) {
+    if (
+      res.status === 401 &&
+      !path.startsWith('/api/login') &&
+      !path.startsWith('/api/setup')
+    ) {
+      // 会话过期/失效：通知 auth store 清空登录态，RequireAuth 会跳转到登录页
+      window.dispatchEvent(new Event('mook:unauthorized'))
+    }
     let msg = `请求失败 (${res.status})`
     try {
       const data = await res.json()
@@ -180,7 +188,8 @@ export const api = {
     request<SaveAiResult>('/api/settings/ai', { method: 'POST', body: JSON.stringify(s) }),
 
   aiCommand: (prompt: string) => request<{ result: string }>('/api/ai/command', { method: 'POST', body: JSON.stringify({ prompt }) }),
-  aiAnalyze: (content: string) => request<{ result: string }>('/api/ai/analyze', { method: 'POST', body: JSON.stringify({ content }) }),
+  aiAnalyze: (content: string, signal?: AbortSignal) =>
+    request<{ result: string }>('/api/ai/analyze', { method: 'POST', body: JSON.stringify({ content }), signal }),
 
   // ---- SFTP 文件管理 ----
   listFiles: (serverId: number, dir: string) =>
@@ -231,10 +240,12 @@ export const api = {
   listModels: (base_url: string, api_key: string) => {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 20000)
-    return request<{ models: string[] }>(
-      `/api/ai/models?base_url=${encodeURIComponent(base_url)}&api_key=${encodeURIComponent(api_key)}`,
-      { signal: controller.signal },
-    ).finally(() => clearTimeout(timer))
+    // POST body 传递 api_key，避免密钥出现在 URL/查询串中（GET 仍向后兼容）
+    return request<{ models: string[] }>('/api/ai/models', {
+      method: 'POST',
+      body: JSON.stringify({ base_url, api_key }),
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timer))
   },
 
   // ---- 外部 agent 访问密钥 ----

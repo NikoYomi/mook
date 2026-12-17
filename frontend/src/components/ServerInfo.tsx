@@ -39,6 +39,11 @@ export default function ServerInfo({
   const copyTimer = useRef<number | undefined>(undefined)
   // 去重：仅当错误消息变化时才向上层上报 toast，避免轮询期反复弹窗
   const lastErr = useRef('')
+  // 用 ref 保存 onError：父组件重渲染产生新的内联函数时不会重启轮询
+  const onErrorRef = useRef(onError)
+  useEffect(() => {
+    onErrorRef.current = onError
+  }, [onError])
 
   // 串行轮询服务器实时状态（上一次完成后才排下一次），避免高延迟下请求重叠、响应乱序。
   // 失败时保留上一次数据（不闪烁清空），仅记录错误状态供 UI 提示。
@@ -49,6 +54,11 @@ export default function ServerInfo({
     let stop = false
     let timer: number | undefined
     const load = async () => {
+      // 页面不可见时暂停请求，恢复可见后下一轮立即继续
+      if (document.hidden) {
+        timer = window.setTimeout(load, POLL_MS)
+        return
+      }
       try {
         const s = await api.serverStats(serverId)
         if (stop) return
@@ -61,7 +71,7 @@ export default function ServerInfo({
           setStatsError(msg)
           if (msg !== lastErr.current) {
             lastErr.current = msg
-            onError?.(msg)
+            onErrorRef.current?.(msg)
           }
         }
       } finally {
@@ -73,7 +83,7 @@ export default function ServerInfo({
       stop = true
       window.clearTimeout(timer)
     }
-  }, [serverId, onError])
+  }, [serverId])
 
   if (!server) {
     return (

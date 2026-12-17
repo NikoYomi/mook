@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { XIcon } from './icons'
 import { isDragSelectingInside } from '../utils/selection'
@@ -18,6 +18,51 @@ const WIDTHS = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl' }
 
 export default function Modal({ open, title, description, onClose, children, width = 'md', height }: Props) {
   const boxRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  // 无障碍：打开时聚焦首个可聚焦元素、Tab 焦点陷阱、Esc 关闭、关闭后还原焦点
+  useEffect(() => {
+    if (!open) return
+    const prevActive = document.activeElement as HTMLElement | null
+    const box = boxRef.current
+    if (!box) return
+    const focusables = () =>
+      Array.from(
+        box.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null)
+    const first = focusables()[0]
+    ;(first ?? box).focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        onCloseRef.current()
+        return
+      }
+      if (e.key !== 'Tab') return
+      const els = focusables()
+      if (els.length === 0) {
+        e.preventDefault()
+        return
+      }
+      const firstEl = els[0]
+      const lastEl = els[els.length - 1]
+      if (e.shiftKey && document.activeElement === firstEl) {
+        e.preventDefault()
+        lastEl.focus()
+      } else if (!e.shiftKey && document.activeElement === lastEl) {
+        e.preventDefault()
+        firstEl.focus()
+      }
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('keydown', onKey, true)
+      prevActive?.focus?.()
+    }
+  }, [open])
 
   if (!open) return null
 
@@ -40,7 +85,8 @@ export default function Modal({ open, title, description, onClose, children, wid
     >
       <div
         ref={boxRef}
-        className={`flex w-full ${WIDTHS[width]} ${height ?? ''} max-h-[90vh] flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl shadow-black/60`}
+        tabIndex={-1}
+        className={`flex w-full ${WIDTHS[width]} ${height ?? ''} max-h-[90vh] flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl shadow-black/60 focus:outline-none`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-4">

@@ -1,11 +1,11 @@
 {
   "name": "mook-frontend",
   "private": true,
-  "version": "0.4.6",
+  "version": "0.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node -e \"import('node:fs').then(fs=>fs.writeFileSync('../web/dist/.gitkeep',''))\"",
     "preview": "vite preview"
   },
   "dependencies": {

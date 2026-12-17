@@ -48,3 +48,11 @@ export const useAuth = create<AuthState>((set) => ({
     set({ user: username })
   },
 }))
+// 任一 API 返回 401（会话过期/被踢）时清空登录态，RequireAuth 自动跳转登录页。
+if (typeof window !== 'undefined') {
+  window.addEventListener('mook:unauthorized', () => {
+    if (useAuth.getState().user !== null) {
+      useAuth.setState({ user: null })
+    }
+  })
+}

@@ -24,3 +24,6 @@ fnos/*.fpk
 # 系统
 .DS_Store
 Thumbs.db
+# 内嵌前端构建产物（保留占位文件以保证 go:embed 可编译）
+web/dist/*
+!web/dist/.gitkeep

@@ -1,13 +1,16 @@
 import type { ComponentType } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../store/auth'
 import { useAi } from '../store/ai'
 import { useCommands } from '../store/commands'
 import { useI18n } from '../utils/i18n'
-import Terminal from '../pages/Terminal'
 import Servers from '../pages/Servers'
-import SettingsModal, { type SettingsTab } from '../pages/Settings'
+import type { SettingsTab } from '../pages/Settings'
+
+// 按需加载重型页面/弹窗：首屏（服务器页）不加载 xterm 与设置代码
+const Terminal = lazy(() => import('../pages/Terminal'))
+const SettingsModal = lazy(() => import('../pages/Settings'))
 import { friendlyModelName } from '../utils/command'
 import {
   ChevronDownIcon,
@@ -76,6 +79,12 @@ export default function Workspace() {
   const menuRef = useRef<HTMLDivElement>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('general')
+  // 终端页首次访问后才挂载（之后保持常驻，切页不丢 SSH 会话）
+  const [terminalMounted, setTerminalMounted] = useState(view === 'terminal')
+
+  useEffect(() => {
+    if (view === 'terminal') setTerminalMounted(true)
+  }, [view])
 
   useEffect(() => {
     refreshAi()
@@ -103,6 +112,12 @@ export default function Workspace() {
 
   return (
     <div className="flex h-full flex-col bg-canvas">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-panel focus:px-3 focus:py-2 focus:text-[13px] focus:text-ink focus:shadow-xl"
+      >
+        跳到主要内容
+      </a>
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-line bg-panel/90 px-3">
         <div className="flex min-w-0 items-center gap-1">
           <nav className="flex items-center gap-0.5">
@@ -193,19 +208,27 @@ export default function Workspace() {
         </div>
       </header>
 
-      <main className="relative min-h-0 flex-1">
+      <main id="main-content" className="relative min-h-0 flex-1">
         {/* 终端页面常驻挂载：切到服务器时保留会话，返回无需重连 */}
-        <div className={view === 'terminal' ? 'h-full' : 'hidden'}>
-          <Terminal serverId={terminalMatch ? terminalMatch[1] : undefined} />
-        </div>
+        {terminalMounted && (
+          <div className={view === 'terminal' ? 'h-full' : 'hidden'}>
+            <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-faint">正在加载终端…</div>}>
+              <Terminal serverId={terminalMatch ? terminalMatch[1] : undefined} />
+            </Suspense>
+          </div>
+        )}
         {view === 'servers' && <Servers />}
       </main>
 
-      <SettingsModal
-        open={settingsOpen}
-        initialTab={settingsTab}
-        onClose={() => setSettingsOpen(false)}
-      />
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsModal
+            open={settingsOpen}
+            initialTab={settingsTab}
+            onClose={() => setSettingsOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }
