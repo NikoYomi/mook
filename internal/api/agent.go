@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"mook/internal/auth"
@@ -554,13 +555,17 @@ func runCommandTimeout(client *sshClient, cmd string, timeout int) (string, erro
 }
 
 // cappedBuffer buffers up to limit bytes and records whether it truncated.
+// A mutex guards concurrent writes from stdout/stderr copy goroutines.
 type cappedBuffer struct {
+	mu        sync.Mutex
 	buf       bytes.Buffer
 	limit     int
 	truncated bool
 }
 
 func (c *cappedBuffer) Write(p []byte) (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if c.buf.Len() < c.limit {
 		remain := c.limit - c.buf.Len()
 		if len(p) > remain {
@@ -575,7 +580,11 @@ func (c *cappedBuffer) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func (c *cappedBuffer) String() string { return c.buf.String() }
+func (c *cappedBuffer) String() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.buf.String()
+}
 
 func joinRemote(dir, name string) string { return path.Join(dir, name) }
 
