@@ -17,7 +17,7 @@
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | POST | /api/me/username | 修改用户名 `{username}` |
-| POST | /api/me/verify-password | 修改密码前验证当前密码 `{old_password}` |
+| POST | /api/me/verify-password | 修改密码前验证当前密码 `{password}` |
 | POST | /api/me/password | 修改密码 `{old_password, new_password}` |
 
 ## 服务器管理
@@ -85,7 +85,7 @@
 | --- | --- | --- |
 | POST | /api/backup/export | 导出加密备份 `{password}`（服务器配置含凭据密文 + AI 设置 + 常用命令，整包口令加密） |
 | POST | /api/backup/restore | 还原备份：加密版 `{password, data}` 或旧版明文 `{version, servers, settings, common_commands}` |
-| GET | /api/backup | 导出明文结构备份（兼容旧客户端，凭据为服务端加密密文；新前端改用 POST export） |
+| GET | /api/backup | 导出结构备份（凭据保持服务端密文，不返回明文；可移植备份请用 POST /api/backup/export） |
 
 备份文件结构（前端导出时整包使用口令加密，`data` 为密文）：
 
@@ -104,7 +104,8 @@
 | --- | --- | --- |
 | GET | /api/settings/ai | 读取 AI 设置（不返回 Key），含 `validated` 状态 |
 | POST | /api/settings/ai | 保存 AI 设置 `{base_url, model, api_key}`，保存时自动校验连通性，返回 `{ok, validated, error}` |
-| GET | /api/ai/models | 获取模型列表 `?base_url=&api_key=`（api_key 省略时用已保存的密钥） |
+| GET | /api/ai/models | 获取模型列表 `?base_url=&api_key=`（旧接口，兼容保留；api_key 省略时用已保存的密钥） |
+| POST | /api/ai/models | 获取模型列表 `{base_url, api_key}`（推荐，避免密钥出现在查询串） |
 | POST | /api/ai/command | 生成命令 `{prompt}` |
 | POST | /api/ai/analyze | 分析日志 `{content}` |
 
@@ -206,7 +207,7 @@ X-API-Key: mk_xxxxxxxx...
 执行命令响应（命令本身失败也返回 200，用 `ok` 区分）：
 
 ```json
-{ "ok": true, "output": "Linux vps 6.1.0 ...", "exit_error": "" }
+{ "ok": true, "output": "Linux vps 6.1.0 ...", "timeout": 60 }
 ```
 
 `timeout_sec` 默认 60，取值范围 1–600。
@@ -234,3 +235,15 @@ cd mcp && npm install
   }
 }
 ```
+
+
+## v0.5.0 说明
+
+- 新增 `POST /api/ai/models`（保留 GET 兼容）；前端改用 POST。
+- `GET /api/backup` 不再解密凭据（凭据字段保持 `*_enc` 密文）。
+- 所有响应带安全头（`X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、`Referrer-Policy: no-referrer`）。
+- 未知 `/api/*` 路径返回 `404 {"error":"接口不存在"}`。
+- WebSocket `/ws/terminal` 校验 `Origin` 与 `Host` 同源（无 Origin 头的非浏览器客户端放行）。
+- 修改密码后该用户全部会话失效（需重新登录）。
+- `PUT /api/agent/commands/{id}` 的 `pinned` 改为可选：省略时保持原值。
+- 新增环境变量 `MOOK_SSH_HOSTKEY`（`tofu` 默认：首次信任并记录主机指纹，不匹配拒绝；`off` 恢复旧版不校验行为）。

@@ -30,7 +30,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: frontend
-        run: npm install --no-package-lock
+        run: npm ci
 
       # npm run build = tsc --noEmit && vite build，类型错误会在这里被拦下
       - name: Build
@@ -40,7 +40,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: frontend-dist
-          path: frontend/dist
+          path: web/dist
           if-no-files-found: error
 
   # ---------- macOS：Apple Silicon（M 系列）----------
@@ -53,22 +53,21 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
 
       - uses: actions/download-artifact@v4
         with:
           name: frontend-dist
-          path: frontend/dist
+          path: web/dist
 
       - name: Build binary
-        working-directory: backend
         env:
           GOOS: darwin
           GOARCH: arm64
           # modernc.org/sqlite 为纯 Go 实现，关闭 CGO 即可交叉编译
           CGO_ENABLED: "0"
-        run: go build -trimpath -ldflags="-s -w" -o "../build/mook" .
+        run: go build -trimpath -ldflags="-s -w" -o "build/mook" ./cmd/mook
 
       - name: Assemble package
         run: |
@@ -77,14 +76,12 @@ jobs:
           PKG="build/pkg/${NAME}"
           mkdir -p "$PKG"
           cp build/mook "$PKG/"
-          cp -r frontend/dist "$PKG/dist"
           cp README.md LICENSE "$PKG/"
           printf '%s\n' "$NAME" > "$PKG/VERSION"
 
           cat > "$PKG/start.sh" <<'SH'
           #!/bin/sh
           cd "$(dirname "$0")" || exit 1
-          export MOOK_DIST="$PWD/dist"
           echo "Mook 启动中，浏览器访问 http://localhost:${MOOK_PORT:-5866}"
           exec ./mook "$@"
           SH
@@ -107,7 +104,7 @@ jobs:
           head -20 list.txt
           echo "-----------------------------"
 
-          for f in "${NAME}/mook" "${NAME}/dist/index.html" "${NAME}/start.sh" "${NAME}/VERSION"; do
+          for f in "${NAME}/mook" "${NAME}/start.sh" "${NAME}/VERSION"; do
             grep -qx "$f" list.txt || { echo "::error::包内缺少 $f"; exit 1; }
           done
 
@@ -137,21 +134,20 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
 
       - uses: actions/download-artifact@v4
         with:
           name: frontend-dist
-          path: frontend/dist
+          path: web/dist
 
       - name: Build mook.exe
-        working-directory: backend
         env:
           GOOS: windows
           GOARCH: amd64
           CGO_ENABLED: "0"
-        run: go build -trimpath -ldflags="-s -w" -o "../build/mook.exe" .
+        run: go build -trimpath -ldflags="-s -w" -o "build/mook.exe" ./cmd/mook
 
       - name: Stage files
         shell: pwsh
@@ -160,7 +156,6 @@ jobs:
           $stage = "build/winpkg"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item "build/mook.exe" "$stage/mook.exe"
-          Copy-Item "frontend/dist" "$stage/dist" -Recurse
           Copy-Item "README.md" $stage
           Copy-Item "LICENSE" $stage
           Copy-Item "packaging/windows/mook.ico" "$stage/mook.ico"
@@ -179,7 +174,6 @@ jobs:
             'set "MOOK_HOME=%~dp0"'
             'if not defined MOOK_DATA set "MOOK_DATA=%LOCALAPPDATA%\Mook\data"'
             'if not defined MOOK_PORT set "MOOK_PORT=5866"'
-            'if not defined MOOK_DIST set "MOOK_DIST=%MOOK_HOME%dist"'
             'cd /d "%MOOK_HOME%"'
             'echo.'
             ('echo   Mook v' + $ver)
@@ -327,6 +321,7 @@ jobs:
           echo "VER=$VER" >> "$GITHUB_ENV"
           echo "FPK_NAME=mook-v${VER}-fnos-x86-arm.fpk" >> "$GITHUB_ENV"
           sed -i "s/^version=.*/version=${VER}/" fnos/manifest
+          sed -i "s|image: nikoyomi/mook:.*|image: nikoyomi/mook:${VER}|" fnos/app/docker/docker-compose.yaml
           grep '^version=' fnos/manifest
 
       # 注意：fnpack 打包失败时仍会返回 exit 0（例如缺少 cmd/ 生命周期脚本），

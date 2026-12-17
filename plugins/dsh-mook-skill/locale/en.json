@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "NikoYomi/dsh-mook-skill",
+    "description": "Connect Mook to DeepSeek Harness in a single install: 14 mook_* tools, a bundled skill and a settings page. Set the address and access key in the settings page (the key is stored in the host credential store and never echoed back); enable tools per group or one by one."
+  }
+}

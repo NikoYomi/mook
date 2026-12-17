@@ -17,16 +17,17 @@ Mook 是一个 AI 驱动的自托管 SSH 终端与 VPS 管理工具。一个 Doc
 
 ```text
 项目/mook/
-├── backend/        # Go 后端（API / 认证 / SSH / WebSocket / SFTP / AI / SQLite）
-│   ├── main.go     # 入口
-│   ├── config/     # 环境变量配置
-│   ├── api/        # HTTP 路由与处理（含 stats.go 监控、logging.go 访问日志）
-│   ├── auth/       # 登录 / 会话 / 限流（bcrypt + Cookie）
-│   ├── database/   # SQLite（含增量迁移）
-│   ├── ssh/        # SSH 终端会话与 SFTP
-│   ├── websocket/  # 终端 WebSocket 桥接
+├── cmd/mook/       # Go 入口（main.go）
+├── internal/       # Go 后端核心
+│   ├── api/        # HTTP 路由、中间件与 handlers
+│   ├── auth/       # 登录 / 会话 / 限流 / API Key
+│   ├── store/      # SQLite（WAL + 版本化迁移）
+│   ├── sshx/       # SSH 连接 + TOFU 主机指纹
+│   ├── ws/         # 终端 WebSocket 桥接
 │   ├── ai/         # OpenAI 兼容 AI 调用
-│   └── utils/      # 加密 / 随机数
+│   ├── crypto/     # 加密 / 随机数
+│   └── config/     # 环境变量配置
+├── web/            # go:embed 前端产物（web/dist）
 ├── frontend/src/
 │   ├── pages/      # Login / Servers / Terminal / Settings
 │   ├── components/ # Workspace / ServerInfo / FileManager / CommonCommands / AiPanel / Modal / ...
@@ -48,19 +49,17 @@ Mook 是一个 AI 驱动的自托管 SSH 终端与 VPS 管理工具。一个 Doc
 **环境要求**：Node 20+、Go 1.23+。
 
 ```bash
-# 后端（端口 5866）
-cd backend
-go mod tidy
-MOOK_DATA=./data go run .
+# 后端（端口 5866，仓库根目录执行）
+MOOK_DATA=./data go run ./cmd/mook
 
 # 前端（Vite 开发服务器，代理到 5866）
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
 **常用命令**：
-- 后端构建：`go build ./...`
+- 后端构建：`go build ./...`（仓库根目录）；前端构建产物输出到 `web/dist` 并被 go:embed 内嵌
 - 后端检查：`go vet ./...`
 - 前端类型检查：`node node_modules/typescript/bin/tsc --noEmit`
 - 前端构建：`npm run build`
@@ -77,7 +76,7 @@ npm run dev
 - 测试文件放 `测试环境/`（`macos/`、`win/` 两子目录分别对应公司 Windows 与家用 macOS）
 - 不得把测试/无关文件放入 `项目/mook/`
 - 本地测试数据目录：macOS 用 `测试环境/macos/data/`，Windows 用 `测试环境/win/data/`
-- 无自动化测试套件（后端 / 前端均无测试），验证以构建检查为主
+- 自动化测试位于仓库外的 `tests/`（黑盒，Go test + fake SSH/SFTP + mock AI），不放入项目目录
 
 ## 7. Git 工作流与提交规范
 
@@ -105,12 +104,12 @@ npm run dev
 
 ## 10. 常见陷阱 & 已知问题
 
-- **SSH 主机指纹未校验**（`InsecureIgnoreHostKey`）——已知安全缺口，计划 v0.5 完善
+- SSH 主机指纹默认 TOFU 校验（`MOOK_SSH_HOSTKEY=off` 可关闭）
 - AI 端到端（真实 API Key）未做完整实测（仅接口级验证）
 - Docker 镜像在真实 Docker 环境未做运行验证（CI 构建已通过）
 - 多浏览器 / 手机适配未系统测试
-- `docs/API.md` 缺少 v0.2.2+ 新增接口（reorder / commands use / verify-password 等）
-- 前端构建在本机（macOS）缺 `@rollup/rollup-darwin-arm64`（node_modules 来自 Windows），完整 `vite build` 需在对应平台执行
+- `docs/API.md` 已同步至 v0.5.0
+- 前端依赖需在对应平台 `npm ci` 安装（node_modules 不入库）
 
 ## 11. 其他
 

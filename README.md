@@ -4,7 +4,7 @@
   <img src="frontend/public/icon.png" alt="Mook" width="120" />
 </p>
 
-[![Version](https://img.shields.io/badge/version-v0.4.6-34c759.svg)](https://github.com/NikoYomi/mook)
+[![Version](https://img.shields.io/badge/version-v0.5.0-34c759.svg)](https://github.com/NikoYomi/mook)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](#-license)
 [![Architecture](https://img.shields.io/badge/arch-amd64%20%7C%20arm64-informational.svg)](#-docker-%E9%83%A8%E7%BD%B2)
 [![Docker](https://img.shields.io/badge/docker-ghcr.io/nikoyomi/mook-2496ED.svg)](#-docker-%E9%83%A8%E7%BD%B2)
@@ -21,7 +21,7 @@ Mook 是一个**自托管**的服务器运维工作台：把 Web SSH 终端、�
 - **浏览器即终端**：基于 xterm.js 的 Web SSH，多标签并行会话、自动重连、原生复制粘贴
 - **AI 写在骨子里**：对接 OpenAI 兼容接口，支持大模型辅助
 
-**当前版本：v0.4.6** 
+**当前版本：v0.5.0** 
 
 > 📖 **完整使用介绍**：[Mook —— 免费开源的自托管 AI 中端页面](https://blog.snty.de/archives/mookmian-fei-kai-yuan-de-aizhong-duan-ye-mian)
 
@@ -145,18 +145,16 @@ docker compose up -d --build
 环境要求：Node 20+、Go 1.23+。
 
 ```bash
-# 终端 1：后端（端口 5866）
-cd backend
-go mod tidy
-MOOK_DATA=./data go run .        # 可另设 MOOK_DATA 指定数据目录
+# 终端 1：后端（端口 5866，仓库根目录执行）
+MOOK_DATA=./data go run ./cmd/mook        # 可另设 MOOK_DATA 指定数据目录
 
 # 终端 2：前端（Vite 开发服务器，代理到 5866）
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-前端访问 `http://localhost:5173`（`npm run build` 即 `tsc --noEmit && vite build`）。
+前端访问 `http://localhost:5173`（`npm run build` 即 `tsc --noEmit && vite build`，产物输出到 `web/dist`）。
 
 一键构建发布包：
 
@@ -165,20 +163,27 @@ npm run dev
 .\scripts\build.ps1     # Windows
 ```
 
-构建后前端产物在 `frontend/dist`，后端单文件在 `backend/mook`（Windows 为 `mook.exe`）。
+构建后前端产物输出到 `web/dist` 并通过 `go:embed` 内嵌进后端单二进制 `./mook`（Windows 为 `mook.exe`），部署只需分发这一个文件。
 
 目录结构：
 
 ```text
 mook/
-├── backend/        # Go 后端（API / 认证 / SSH / WebSocket / SFTP / AI / SQLite）
-│   ├── api/            # HTTP 路由与处理
-│   ├── ssh/            # SSH 终端会话与 SFTP
-│   ├── websocket/      # 终端 WebSocket 桥接
+├── cmd/mook/       # Go 入口（配置、路由、TCP + Unix Socket、优雅关闭）
+├── internal/       # Go 后端核心
+│   ├── api/            # HTTP 路由、中间件与 handlers（含 stats/files/agent/backup/keys）
+│   ├── auth/           # 登录 / 会话 / 限流 / API Key
+│   ├── store/          # SQLite 持久化（WAL + 版本化迁移）
+│   ├── sshx/           # SSH 连接 + TOFU 主机指纹校验
+│   ├── ws/             # 终端 WebSocket 桥接
 │   ├── ai/             # OpenAI 兼容 AI 调用
-│   ├── auth/           # 登录 / 会话 / 限流
-│   └── database/       # SQLite 持久化（含增量迁移）
+│   ├── crypto/         # AES-GCM / PBKDF2 / 随机数
+│   └── config/         # 环境变量配置
+├── web/            # go:embed 前端产物（web/dist）
 ├── frontend/       # React + TypeScript + Tailwind + xterm.js
+├── plugins/        # dsh-mook-skill 插件（DeepSeek Harness）
+├── mcp/            # MCP 服务器（Node）
+├── fnos/           # 飞牛 fnOS .fpk 套件源码
 ├── docker/         # Dockerfile 与 docker-compose
 ├── docs/           # 文档（API 一览）
 └── scripts/        # 构建脚本
@@ -194,10 +199,13 @@ mook/
 | --- | --- | --- |
 | `MOOK_PORT` | `5866` | HTTP 服务端口 |
 | `MOOK_DATA` | `./data` | 数据目录（SQLite 与密钥） |
-| `MOOK_DIST` | `./dist` | 前端静态资源目录 |
+| `MOOK_DIST` | 空（内嵌前端） | 可选：覆盖内嵌前端，改为从指定目录提供静态资源 |
 | `MOOK_PASSWORD` | 空 | 可选：预设初始管理员密码（至少 8 位） |
 | `MOOK_SECRET` | 自动生成 | 可选：凭据加密密钥 |
 | `MOOK_TRUST_PROXY` | 空 | 可选：置 `1` 时采信 `X-Forwarded-For`。**仅在应用前面确实有可信反向代理时开启**，否则该头可被伪造，按 IP 的登录限流会被绕过 |
+| `MOOK_SSH_HOSTKEY` | `tofu` | SSH 主机指纹校验：`tofu` 首次连接信任并记录指纹，之后不匹配拒绝；`off` 恢复旧版不校验行为 |
+| `MOOK_BASE_PATH` | 空 | 可选：外部访问前缀（如 `/app/mook`，飞牛统一网关用） |
+| `MOOK_SOCKET` | 空 | 可选：额外监听的 Unix Socket 路径（飞牛统一网关用） |
 
 ### 🤖 AI 配置
 
@@ -214,7 +222,7 @@ mook/
 - 密码使用 bcrypt 哈希；SSH 密码、私钥、AI Key 均加密存储
 - 登录限流：5 次失败锁定 15 分钟（重启容器可重置）；会话有效期 6 小时
 - 建议通过 Caddy / Nginx 反向代理启用 HTTPS
-- 当前版本暂不校验 SSH 主机指纹（known_hosts），后续版本完善
+- SSH 主机指纹采用 TOFU（首次信任并记录，之后不匹配拒绝；可用 `MOOK_SSH_HOSTKEY=off` 关闭）
 
 ---
 
@@ -223,13 +231,11 @@ mook/
 Mook 可以把托管能力交给外部 Agent —— 在 **设置 → 访问密钥** 创建一个带权限范围的密钥，
 Agent 就能通过 `/api/agent/*` 管理服务器、执行命令、读写文件、编辑常用命令。
 
-配套插件 **[dsh-mook-skill](https://github.com/NikoYomi/dsh-mook-skill)** 让
-**DeepSeek Harness** 的 Agent 开箱即用（含技能文档 + MCP 服务器，14 个工具）：
+配套插件 **dsh-mook-skill**（本仓库 `plugins/dsh-mook-skill/`）让
+**DeepSeek Harness** 的 Agent 开箱即用（宿主插件：14 个工具 + 技能文档 + 设置页）：
 
 ```bash
-git clone https://github.com/NikoYomi/dsh-mook-skill.git
-cd dsh-mook-skill
-./install.sh                        # 安装技能到 DSH 技能根
+dsh plugin --profile web add ./plugins/dsh-mook-skill
 ```
 
 然后在 Mook 里建密钥，并配置两个环境变量：
@@ -268,7 +274,8 @@ export MOOK_API_KEY=mk_你的密钥
 - ✅ v0.4.0 —— 访问密钥（API Key）+ Agent 接口 + MCP 服务器，外部 Agent 可接入管理服务器与常用命令
 - ✅ v0.4.3 —— 飞牛 fnOS 套件版开放宿主机端口（安装向导选端口），外部 Agent / 插件可直连
 - ✅ v0.4.5 —— 修复套件版直连端口 404：TCP 侧同时接受带前缀与不带前缀的路径
-- ✅ v0.4.6 —— 访问密钥弹窗的 MOOK_URL 改用实际访问地址，不再写死 5866（当前）
+- ✅ v0.4.6 —— 访问密钥弹窗的 MOOK_URL 改用实际访问地址，不再写死 5866
+- ✅ v0.5.0 —— 架构现代化：单二进制内嵌前端 / 版本化迁移 / 安全加固（TOFU 主机指纹、Origin 校验、安全头、备份去明文）/ 前端按需加载与可访问性优化 / 项目外黑盒测试（当前）
 - ⏳ v0.5 —— 文件管理增强 + Docker 可视化管理（容器列表 / 启停 / 日志 / Shell）
 - ⏳ v1.0 —— Agent + Relay 中转同步
 - ⏳ v2.0 —— AI DevOps 助手
@@ -276,6 +283,16 @@ export MOOK_API_KEY=mk_你的密钥
 ---
 
 ## 📄 更新日志
+
+### v0.5.0
+
+**现代化重构（行为兼容）**
+
+- 后端：`cmd/mook` + `internal/*` 分层；`go:embed` 单二进制内嵌前端；SQLite WAL + `PRAGMA user_version` 版本化迁移；HTTP 超时与优雅关闭；recover / 安全响应头 / 请求体上限中间件
+- 安全修复：SSH 主机指纹 TOFU 校验（`MOOK_SSH_HOSTKEY=off` 可关闭）；`GET /api/backup` 不再返回明文凭据；WebSocket Origin 同源校验；修改密码后全部会话失效；未知 `/api/*` 返回 JSON 404
+- 缺陷修复：监控 CPU 百分比恒为 -1；自定义 AI 厂商 Key 无法持久化；连接池泄漏/失效；备份还原事务化；Agent 命令 `pinned` 省略时保持原值；更新服务器省略 `auth_type`/`tags` 保持原值；AI 模型列表改 POST（密钥不进查询串）
+- 前端：拆分设置弹窗为 5 个子组件；`React.lazy` + 分包（首屏不加载 xterm/设置）；401 全局处理；终端标签 key 冲突修复；Modal 焦点陷阱/Esc；响应式侧栏；键盘排序按钮；版本号统一
+- 工程：黑盒行为测试（项目外 `tests/`）；Docker 非 root 运行 + HEALTHCHECK；`npm ci` / `go mod download` 可复现构建；CI 只在 tag 时推送镜像
 
 ### v0.4.0
 

@@ -16,7 +16,7 @@
 
 services:
   mook:
-    image: nikoyomi/mook:latest
+    image: nikoyomi/mook:0.5.0
     # 使用独立容器名，避免与用户自行 docker run 的 mook 容器冲突
     container_name: mook-fnos
     restart: unless-stopped
@@ -28,7 +28,6 @@ services:
     environment:
       - MOOK_PORT=5866
       - MOOK_DATA=/data
-      - MOOK_DIST=/app/dist
       # 额外监听 Unix Socket，供统一网关转发
       - MOOK_SOCKET=/app/target/app.sock
       # 网关前缀：用于剥离路由前缀并注入前端 base 路径

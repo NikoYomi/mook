@@ -77,7 +77,6 @@ Name: "startupicon"; Description: "Start Mook automatically when Windows starts"
 Source: "{#SourceDir}\mook.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\mook-launch.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\mook.ico"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\dist\*"; DestDir: "{app}\dist"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 

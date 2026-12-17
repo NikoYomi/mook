@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "NikoYomi/dsh-mook-skill",
+    "description": "把 Mook 接入 DeepSeek Harness：装一个插件即得 14 个 mook_* 工具、内嵌技能与设置页。地址与访问密钥在设置页填（密钥存宿主凭据库，不回显），工具可按只读/写入/执行/危险逐组或逐个开关。"
+  }
+}

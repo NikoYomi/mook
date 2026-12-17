@@ -1,36 +1,43 @@
 # ---------- 构建参数：可用 compose 环境变量或 --build-arg 覆盖 ----------
-# GitHub Actions 环境已能直连原生源，默认无需任何镜像。
-# 国内网络构建时可覆盖为国内源（BASE_IMAGE / NPM_REGISTRY / GOPROXY），
-# 备份见「项目中转文件\备份国内构建」。
 ARG BASE_IMAGE=docker.io/library
 ARG NPM_REGISTRY=https://registry.npmjs.org
 ARG GOPROXY=https://proxy.golang.org,direct
 
-# ---------- 阶段 1：构建前端 ----------
+# ---------- 阶段 1：构建前端（输出到 web/dist，由后端 go:embed 内嵌） ----------
 FROM ${BASE_IMAGE}/node:26.7-alpine AS frontend
 ARG NPM_REGISTRY
 WORKDIR /app/frontend
-COPY frontend/package.json ./
-RUN npm install --registry=${NPM_REGISTRY} --no-package-lock
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --registry=${NPM_REGISTRY} --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
-# ---------- 阶段 2：构建后端 ----------
+# ---------- 阶段 2：构建后端（内嵌前端，单二进制） ----------
 FROM ${BASE_IMAGE}/golang:1.26-alpine AS backend
 ARG GOPROXY
-WORKDIR /app/backend
-COPY backend/ ./
-RUN GOPROXY=${GOPROXY} go mod tidy && CGO_ENABLED=0 go build -ldflags="-s -w" -o /mook .
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN GOPROXY=${GOPROXY} go mod download
+COPY cmd ./cmd
+COPY internal ./internal
+COPY web ./web
+COPY --from=frontend /app/web/dist ./web/dist
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/mook ./cmd/mook
 
 # ---------- 阶段 3：运行 ----------
 FROM ${BASE_IMAGE}/alpine:3.24
-RUN apk add --no-cache ca-certificates tzdata
+RUN apk add --no-cache ca-certificates tzdata wget \
+    && addgroup -S mook \
+    && adduser -S -G mook -u 10001 mook \
+    && mkdir -p /data \
+    && chown mook:mook /data
 WORKDIR /app
-COPY --from=backend /mook /app/mook
-COPY --from=frontend /app/frontend/dist /app/dist
+COPY --from=backend /out/mook /app/mook
 ENV MOOK_PORT=5866
 ENV MOOK_DATA=/data
-ENV MOOK_DIST=/app/dist
 EXPOSE 5866
 VOLUME ["/data"]
+USER mook
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:5866/api/setup/status || exit 1
 ENTRYPOINT ["/app/mook"]
