@@ -226,7 +226,8 @@ func toAPIServer(srv *store.Server) *store.ServerAPI {
 	}
 }
 
-// dialServer opens a fresh SSH connection to the given server.
+// dialServer opens a fresh SSH connection to the given server (with retry for
+// transient handshake resets).
 func (s *Server) dialServer(ctx context.Context, serverID int64) (*sshClient, error) {
 	row, err := s.st.GetServer(ctx, serverID)
 	if err != nil {
@@ -234,5 +235,5 @@ func (s *Server) dialServer(ctx context.Context, serverID int64) (*sshClient, er
 	}
 	password, _ := crypto.Decrypt(s.secret, row.PasswordEnc)
 	privateKey, _ := crypto.Decrypt(s.secret, row.PrivateKeyEnc)
-	return s.dialer.Dial(sshConfig(row.Host, row.Port, row.Username, password, privateKey))
+	return s.dialWithRetry(ctx, sshConfig(row.Host, row.Port, row.Username, password, privateKey))
 }

@@ -37,6 +37,12 @@ type Dialer struct {
 
 // Dial connects to the configured server.
 func (d *Dialer) Dial(cfg Config) (*xssh.Client, error) {
+	return d.DialContext(context.Background(), cfg)
+}
+
+// DialContext connects to the configured server, honoring ctx cancellation
+// while the TCP connection and SSH handshake are in progress.
+func (d *Dialer) DialContext(ctx context.Context, cfg Config) (*xssh.Client, error) {
 	addr := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
 	var auths []xssh.AuthMethod
 	if cfg.PrivateKey != "" {
@@ -48,17 +54,25 @@ func (d *Dialer) Dial(cfg Config) (*xssh.Client, error) {
 	} else {
 		auths = append(auths, xssh.Password(cfg.Password))
 	}
-	callback := d.hostKeyCallback(cfg)
-	client, err := xssh.Dial("tcp", addr, &xssh.ClientConfig{
-		User:            cfg.Username,
-		Auth:            auths,
-		HostKeyCallback: callback,
-		Timeout:         10 * time.Second,
-	})
+	netConn, err := (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "tcp", addr)
 	if err != nil {
 		return nil, err
 	}
-	return client, nil
+	// Bound the SSH handshake (x/crypto/ssh.Dial applies the same 10s limit).
+	_ = netConn.SetDeadline(time.Now().Add(10 * time.Second))
+	stop := context.AfterFunc(ctx, func() { _ = netConn.Close() })
+	c, chans, reqs, err := xssh.NewClientConn(netConn, addr, &xssh.ClientConfig{
+		User:            cfg.Username,
+		Auth:            auths,
+		HostKeyCallback: d.hostKeyCallback(cfg),
+	})
+	stop()
+	if err != nil {
+		_ = netConn.Close()
+		return nil, err
+	}
+	_ = netConn.SetDeadline(time.Time{})
+	return xssh.NewClient(c, chans, reqs), nil
 }
 
 func (d *Dialer) hostKeyCallback(cfg Config) xssh.HostKeyCallback {

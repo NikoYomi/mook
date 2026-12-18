@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"log"
@@ -12,8 +11,6 @@ import (
 	"strings"
 
 	"github.com/pkg/sftp"
-
-	"mook/internal/crypto"
 )
 
 type fileEntry struct {
@@ -23,25 +20,6 @@ type fileEntry struct {
 	Size    int64  `json:"size"`
 	ModTime string `json:"mod_time"`
 	Mode    string `json:"mode"`
-}
-
-func (s *Server) dialSFTP(ctx context.Context, serverID int64) (*sftp.Client, *sshClient, error) {
-	row, err := s.st.GetServer(ctx, serverID)
-	if err != nil {
-		return nil, nil, err
-	}
-	password, _ := crypto.Decrypt(s.secret, row.PasswordEnc)
-	privateKey, _ := crypto.Decrypt(s.secret, row.PrivateKeyEnc)
-	conn, err := s.dialer.Dial(sshConfig(row.Host, row.Port, row.Username, password, privateKey))
-	if err != nil {
-		return nil, nil, err
-	}
-	sc, err := sftp.NewClient(conn)
-	if err != nil {
-		conn.Close()
-		return nil, nil, err
-	}
-	return sc, conn, nil
 }
 
 func cleanRemotePath(p string) string {
@@ -68,13 +46,12 @@ func (s *Server) handleListFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dir := cleanRemotePath(r.URL.Query().Get("path"))
-	sc, conn, err := s.dialSFTP(r.Context(), serverID)
+	sc, release, err := s.openSFTP(r.Context(), serverID)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "SFTP 连接失败："+err.Error())
 		return
 	}
-	defer sc.Close()
-	defer conn.Close()
+	defer release()
 	entries, err := sc.ReadDir(dir)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "读取目录失败："+err.Error())
@@ -103,13 +80,12 @@ func (s *Server) handleDownloadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filePath := cleanRemotePath(r.URL.Query().Get("path"))
-	sc, conn, err := s.dialSFTP(r.Context(), serverID)
+	sc, release, err := s.openSFTP(r.Context(), serverID)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "SFTP 连接失败："+err.Error())
 		return
 	}
-	defer sc.Close()
-	defer conn.Close()
+	defer release()
 	if info, err := sc.Stat(filePath); err == nil && info.IsDir() {
 		writeErr(w, http.StatusBadRequest, "不能下载目录")
 		return
@@ -159,13 +135,12 @@ func (s *Server) handleUploadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	target := path.Join(dir, name)
-	sc, conn, err := s.dialSFTP(r.Context(), serverID)
+	sc, release, err := s.openSFTP(r.Context(), serverID)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "SFTP 连接失败："+err.Error())
 		return
 	}
-	defer sc.Close()
-	defer conn.Close()
+	defer release()
 	dst, err := sc.Create(target)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "创建远程文件失败："+err.Error())
@@ -199,13 +174,12 @@ func (s *Server) handleMkdir(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "无法创建根目录")
 		return
 	}
-	sc, conn, err := s.dialSFTP(r.Context(), serverID)
+	sc, release, err := s.openSFTP(r.Context(), serverID)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "SFTP 连接失败："+err.Error())
 		return
 	}
-	defer sc.Close()
-	defer conn.Close()
+	defer release()
 	if err := sc.Mkdir(dirPath); err != nil {
 		writeErr(w, http.StatusBadGateway, "创建目录失败："+err.Error())
 		return
@@ -235,13 +209,12 @@ func (s *Server) handleRename(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "无效的路径")
 		return
 	}
-	sc, conn, err := s.dialSFTP(r.Context(), serverID)
+	sc, release, err := s.openSFTP(r.Context(), serverID)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "SFTP 连接失败："+err.Error())
 		return
 	}
-	defer sc.Close()
-	defer conn.Close()
+	defer release()
 	if err := sc.Rename(oldP, newP); err != nil {
 		writeErr(w, http.StatusBadGateway, "重命名失败："+err.Error())
 		return
@@ -269,13 +242,12 @@ func (s *Server) handleRemove(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "不能删除根目录")
 		return
 	}
-	sc, conn, err := s.dialSFTP(r.Context(), serverID)
+	sc, release, err := s.openSFTP(r.Context(), serverID)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "SFTP 连接失败："+err.Error())
 		return
 	}
-	defer sc.Close()
-	defer conn.Close()
+	defer release()
 	if err := sftpRemoveAll(sc, filePath); err != nil {
 		writeErr(w, http.StatusBadGateway, "删除失败："+err.Error())
 		return

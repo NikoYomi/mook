@@ -254,14 +254,13 @@ func (s *Server) handleAgentListFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dir := cleanRemotePath(r.URL.Query().Get("path"))
-	sc, conn, err := s.dialSFTP(r.Context(), id)
+	sc, release, err := s.openSFTP(r.Context(), id)
 	if err != nil {
 		logAgent(r, http.StatusBadGateway)
 		writeErr(w, http.StatusBadGateway, "SFTP 连接失败："+err.Error())
 		return
 	}
-	defer sc.Close()
-	defer conn.Close()
+	defer release()
 	entries, err := sc.ReadDir(dir)
 	if err != nil {
 		logAgent(r, http.StatusBadGateway)
@@ -292,14 +291,13 @@ func (s *Server) handleAgentReadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filePath := cleanRemotePath(r.URL.Query().Get("path"))
-	sc, conn, err := s.dialSFTP(r.Context(), id)
+	sc, release, err := s.openSFTP(r.Context(), id)
 	if err != nil {
 		logAgent(r, http.StatusBadGateway)
 		writeErr(w, http.StatusBadGateway, "SFTP 连接失败："+err.Error())
 		return
 	}
-	defer sc.Close()
-	defer conn.Close()
+	defer release()
 	info, err := sc.Stat(filePath)
 	if err != nil {
 		logAgent(r, http.StatusNotFound)
@@ -360,14 +358,13 @@ func (s *Server) handleAgentWriteFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filePath := cleanRemotePath(in.Path)
-	sc, conn, err := s.dialSFTP(r.Context(), id)
+	sc, release, err := s.openSFTP(r.Context(), id)
 	if err != nil {
 		logAgent(r, http.StatusBadGateway)
 		writeErr(w, http.StatusBadGateway, "SFTP 连接失败："+err.Error())
 		return
 	}
-	defer sc.Close()
-	defer conn.Close()
+	defer release()
 	f, err := sc.Create(filePath)
 	if err != nil {
 		logAgent(r, http.StatusBadGateway)

@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"mook/internal/crypto"
 	"mook/internal/store"
 )
 
@@ -79,34 +78,27 @@ func (s *Server) handleServerStats(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "无效的服务器 ID")
 		return
 	}
-	row, err := s.st.GetServer(ctx, serverID)
-	if err != nil {
+	if _, err := s.st.GetServer(ctx, serverID); err != nil {
 		writeErr(w, http.StatusNotFound, "服务器不存在")
 		return
 	}
-	password, _ := crypto.Decrypt(s.secret, row.PasswordEnc)
-	privateKey, _ := crypto.Decrypt(s.secret, row.PrivateKeyEnc)
-	cfg := sshConfig(row.Host, row.Port, row.Username, password, privateKey)
 
-	client := s.pool.Get(serverID)
-	if client == nil {
-		client, err = s.dialer.Dial(cfg)
-		if err != nil {
-			writeErr(w, http.StatusBadGateway, "SSH 连接失败："+err.Error())
-			return
-		}
-		s.pool.Put(serverID, client)
+	client, err := s.acquireSSH(ctx, serverID)
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, "SSH 连接失败："+err.Error())
+		return
 	}
 	stats, serr := s.collectStats(client, serverID)
+	s.pool.Release(serverID)
 	if serr != nil {
 		s.pool.Drop(serverID)
-		client2, derr := s.dialer.Dial(cfg)
+		client2, derr := s.acquireSSH(ctx, serverID)
 		if derr != nil {
 			writeErr(w, http.StatusBadGateway, "SSH 连接失败："+derr.Error())
 			return
 		}
-		s.pool.Put(serverID, client2)
 		stats, serr = s.collectStats(client2, serverID)
+		s.pool.Release(serverID)
 		if serr != nil {
 			writeErr(w, http.StatusBadGateway, "采集系统状态失败："+serr.Error())
 			return
