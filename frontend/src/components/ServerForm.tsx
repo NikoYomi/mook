@@ -141,7 +141,7 @@ export default function ServerForm({
             value={form.private_key}
             onChange={(e) => set('private_key', e.target.value)}
             rows={5}
-            className="input resize-none font-mono text-xs leading-relaxed"
+            className="input resize-none font-mono text-base leading-relaxed sm:text-xs"
             placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
             required={!initial}
           />

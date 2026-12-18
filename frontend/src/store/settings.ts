@@ -44,8 +44,17 @@ export function resolveTheme(theme: ThemeMode): 'dark' | 'light' | 'claude' {
   return theme
 }
 
+const THEME_COLORS: Record<'dark' | 'light' | 'claude', string> = {
+  dark: '#05080f',
+  light: '#f4f5f8',
+  claude: '#faf9f5',
+}
+
 export function applyTheme(theme: ThemeMode) {
   const resolved = resolveTheme(theme)
   document.documentElement.dataset.theme = resolved
   document.documentElement.style.colorScheme = resolved === 'dark' ? 'dark' : 'light'
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', THEME_COLORS[resolved])
 }

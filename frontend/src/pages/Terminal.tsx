@@ -361,7 +361,7 @@ export default function Terminal({ serverId }: { serverId?: string }) {
         )}
         {/* 左侧栏：服务器信息 + 文件管理 */}
         {leftOpen && (
-          <aside className="absolute inset-y-0 left-0 z-30 flex w-64 max-w-[85vw] shrink-0 flex-col border-r border-line bg-panel/80 md:static md:z-auto md:max-w-none">
+          <aside className="absolute inset-y-0 left-0 z-30 flex w-[min(20rem,86vw)] shrink-0 flex-col border-r border-line bg-panel/95 md:static md:z-auto md:w-64 md:bg-panel/80">
             {sidePanel}
           </aside>
         )}
@@ -404,7 +404,7 @@ export default function Terminal({ serverId }: { serverId?: string }) {
 
         {/* 右侧栏：常用命令（默认）+ AI 助手 */}
         {sideOpen && (
-          <aside className="absolute inset-y-0 right-0 z-30 flex w-72 max-w-[85vw] shrink-0 flex-col border-l border-line bg-panel/80 md:static md:z-auto md:max-w-none">
+          <aside className="absolute inset-y-0 right-0 z-30 flex w-[min(20rem,86vw)] shrink-0 flex-col border-l border-line bg-panel/95 md:static md:z-auto md:w-72 md:bg-panel/80">
             {rightPanel}
           </aside>
         )}
@@ -435,13 +435,13 @@ export default function Terminal({ serverId }: { serverId?: string }) {
                   setPickerOpen(false)
                 }}
                 title={opened ? '该服务器已在终端打开' : `打开 ${s.name} 的终端`}
-                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-line bg-panel-2 px-3.5 py-2.5 text-left text-[13px] transition-colors duration-150 hover:border-line-strong hover:bg-raise disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex w-full cursor-pointer flex-col items-start gap-1 rounded-xl border border-line bg-panel-2 px-3.5 py-2.5 text-left text-[13px] transition-colors duration-150 hover:border-line-strong hover:bg-raise disabled:cursor-not-allowed disabled:opacity-50 sm:flex-row sm:items-center sm:justify-between sm:gap-2"
               >
-                <span className="flex min-w-0 items-center gap-2">
+                <span className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
                   <ServerIcon size={15} className="shrink-0 text-accent" />
                   <span className="truncate font-medium text-ink">{s.name}</span>
                 </span>
-                <span className="shrink-0 font-mono text-[11px] text-faint">
+                <span className="w-full truncate pl-[23px] font-mono text-[11px] text-faint sm:w-auto sm:max-w-[55%] sm:pl-0 sm:text-right">
                   {s.username}@{s.host}:{s.port}
                 </span>
               </button>

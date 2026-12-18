@@ -60,9 +60,9 @@ export default function Login() {
   }
 
   return (
-    <div className="relative flex h-full flex-col overflow-hidden bg-canvas">
+    <div className="relative flex h-full flex-col overflow-x-hidden overflow-y-auto bg-canvas">
       {/* 背景装饰 */}
-      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+      <div className="pointer-events-none fixed inset-0" aria-hidden="true">
         <div className="absolute left-1/2 top-[-260px] h-[520px] w-[820px] max-w-[120vw] -translate-x-1/2 rounded-full bg-accent/10 blur-3xl" />
         <div
           className="absolute inset-0 opacity-[0.05]"
@@ -74,9 +74,9 @@ export default function Login() {
         />
       </div>
 
-      <div className="relative flex min-h-0 flex-1 items-center justify-center px-4 py-10">
+      <div className="relative flex flex-1 items-center justify-center px-4 py-6 sm:py-10">
         <div className="w-full max-w-[400px]">
-          <div className="mb-8 flex flex-col items-center gap-4 text-center">
+          <div className="mb-6 flex flex-col items-center gap-4 text-center sm:mb-8">
             <img
               src={withBase('/icon.png')}
               alt="Mook"

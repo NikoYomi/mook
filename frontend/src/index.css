@@ -38,6 +38,11 @@ body,
   margin: 0;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   background-color: var(--color-canvas);
   background-image: radial-gradient(900px 460px at 50% -140px, var(--app-glow), transparent 70%);
@@ -181,6 +186,22 @@ html[data-theme='claude'] .btn-primary {
 .xterm .xterm-viewport {
   scrollbar-width: none;
   -ms-overflow-style: none;
+}
+
+/* 隐藏的输入辅助 textarea 也保持 16px：避免 iOS Safari 聚焦终端时自动放大页面 */
+.xterm .xterm-helper-textarea {
+  font-size: 16px !important;
+}
+
+/* 移动端表单控件统一 16px：iOS Safari 对 <16px 的输入框聚焦时会自动放大页面，
+   导致布局被放大、显得很窄甚至裁切错位（桌面端不受影响） */
+@media (max-width: 639px) {
+  .input,
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

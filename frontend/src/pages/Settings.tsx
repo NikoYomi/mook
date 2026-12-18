@@ -54,9 +54,9 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
   return (
     <>
       <Modal open={open} title="设置" onClose={onClose} width="xl" height="h-[640px]">
-        <div className="flex h-full min-h-0 flex-col gap-4 sm:flex-row sm:gap-5">
-          {/* 子菜单 */}
-          <nav className="flex shrink-0 gap-1 overflow-x-auto sm:w-44 sm:flex-col sm:border-r sm:border-line sm:pr-3">
+        <div className="flex h-full min-h-0 flex-col gap-3 sm:flex-row sm:gap-5">
+          {/* 子菜单：移动端自动换行全部可见，桌面端为左侧竖排 */}
+          <nav className="flex shrink-0 flex-wrap gap-1 sm:w-44 sm:flex-col sm:flex-nowrap sm:border-r sm:border-line sm:pr-3">
             {menu.map((item) => {
               const Icon = item.icon
               const active = tab === item.key
@@ -66,7 +66,7 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
                   onClick={() => setTab(item.key)}
                   title={item.label}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors duration-150 ${
+                  className={`flex flex-1 basis-[calc(33.333%-0.25rem)] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-xs font-medium transition-colors duration-150 sm:flex-none sm:basis-auto sm:justify-start sm:rounded-xl sm:px-3 sm:py-2.5 sm:text-[13px] ${
                     active
                       ? 'bg-accent-dim text-accent-bright'
                       : 'text-soft hover:bg-panel-2 hover:text-ink'
@@ -102,7 +102,7 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
         {/* 悬浮提示（2 秒自动消失） */}
         {toast &&
           createPortal(
-            <div className="pointer-events-none fixed left-1/2 top-4 z-[80] -translate-x-1/2" role="status" aria-live="polite">
+            <div className="pointer-events-none fixed inset-x-0 top-4 z-[80] flex justify-center px-4" role="status" aria-live="polite">
               <div
                 className={`flex max-w-md items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px] shadow-xl shadow-black/40 backdrop-blur ${
                   toast.type === 'ok'
@@ -115,7 +115,7 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
                 ) : (
                   <AlertIcon size={15} className="shrink-0 text-danger" />
                 )}
-                <span className="min-w-0 break-all">{toast.msg}</span>
+                <span className="min-w-0 break-words">{toast.msg}</span>
               </div>
             </div>,
             document.body

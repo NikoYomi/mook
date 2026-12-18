@@ -86,7 +86,7 @@ export default function Modal({ open, title, description, onClose, children, wid
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4"
       onClick={handleOutsideClick}
       role="dialog"
       aria-modal="true"
@@ -95,19 +95,24 @@ export default function Modal({ open, title, description, onClose, children, wid
       <div
         ref={boxRef}
         tabIndex={-1}
-        className={`flex w-full ${WIDTHS[width]} ${height ?? ''} max-h-[90vh] flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl shadow-black/60 focus:outline-none`}
+        className={`flex w-full ${WIDTHS[width]} ${height ?? ''} max-h-[calc(100dvh-1.5rem)] flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl shadow-black/60 focus:outline-none sm:max-h-[90vh]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-6 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="min-w-0">
             <h2 className="font-display text-base font-semibold tracking-tight text-ink">{title}</h2>
             {description && <p className="mt-0.5 text-xs text-soft">{description}</p>}
           </div>
-          <button onClick={onClose} className="icon-btn -mr-1.5 -mt-1 shrink-0" title="关闭" aria-label="关闭">
+          <button
+            onClick={onClose}
+            className="icon-btn -mr-1.5 -mt-1 h-9 w-9 shrink-0 sm:h-8 sm:w-8"
+            title="关闭"
+            aria-label="关闭"
+          >
             <XIcon size={16} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
       </div>
     </div>,
     document.body

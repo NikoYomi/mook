@@ -53,7 +53,7 @@ export default function CommonCommands({ onRun }: Props) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜索命令…"
-            className="input py-1.5 pl-8 text-[13px]"
+            className="input py-1.5 pl-8 text-base sm:text-[13px]"
             aria-label="搜索常用命令"
           />
         </div>
@@ -297,7 +297,7 @@ function CommandFormModal({
             value={command}
             onChange={(e) => setCommand(e.target.value)}
             rows={3}
-            className="input resize-none font-mono text-[13px]"
+            className="input resize-none font-mono text-base sm:text-[13px]"
             placeholder="例如：df -h"
           />
         </label>

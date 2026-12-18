@@ -256,7 +256,7 @@ export default function KeysTab({ showToast, active }: Props) {
       {newKeyOpen &&
         createPortal(
           <div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm sm:p-4"
             onClick={(e) => {
               if (e.target !== e.currentTarget || newKeyBusy) return
               if (isDragSelectingInside(newKeyBoxRef.current)) return
@@ -271,7 +271,7 @@ export default function KeysTab({ showToast, active }: Props) {
               className="w-full max-w-md overflow-hidden rounded-xl border border-line bg-panel shadow-2xl shadow-black/50"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="border-b border-line px-6 py-5">
+              <div className="border-b border-line px-4 py-4 sm:px-6 sm:py-5">
                 <h3 className="flex items-center gap-1.5 text-base font-semibold tracking-tight text-ink">
                   <KeyIcon size={15} className="shrink-0 text-accent" /> 新建访问密钥
                 </h3>
@@ -279,7 +279,7 @@ export default function KeysTab({ showToast, active }: Props) {
                   为外部 Agent 授予访问 Mook 的权限，建议按用途分别创建
                 </p>
               </div>
-              <form onSubmit={handleCreateKey} className="space-y-4 px-6 py-5">
+              <form onSubmit={handleCreateKey} className="space-y-4 px-4 py-4 sm:px-6 sm:py-5">
                 <label className="block">
                   <span className="label">名称</span>
                   <input
@@ -381,7 +381,7 @@ export default function KeysTab({ showToast, active }: Props) {
       {createdKey &&
         createPortal(
           <div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm sm:p-4"
             onClick={(e) => {
               if (e.target !== e.currentTarget) return
               if (isDragSelectingInside(createdKeyBoxRef.current)) return
@@ -396,7 +396,7 @@ export default function KeysTab({ showToast, active }: Props) {
               className="w-full max-w-lg overflow-hidden rounded-xl border border-line bg-panel shadow-2xl shadow-black/50"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="border-b border-line px-6 py-5">
+              <div className="border-b border-line px-4 py-4 sm:px-6 sm:py-5">
                 <h3 className="flex items-center gap-1.5 text-base font-semibold tracking-tight text-ink">
                   <CheckCircleIcon size={15} className="shrink-0 text-accent" /> 访问密钥已创建
                 </h3>
@@ -405,7 +405,7 @@ export default function KeysTab({ showToast, active }: Props) {
                   <strong className="text-danger">无法再次查看</strong>
                 </p>
               </div>
-              <div className="space-y-3 px-6 py-5">
+              <div className="space-y-3 px-4 py-4 sm:px-6 sm:py-5">
                 <div className="flex items-center gap-2">
                   <code className="min-w-0 flex-1 break-all rounded-lg border border-line bg-canvas px-3 py-2.5 font-mono text-[12px] text-ink select-all">
                     {createdKey}
@@ -446,7 +446,7 @@ MOOK_API_KEY=${createdKey}`}
       {keyToDelete &&
         createPortal(
           <div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm sm:p-4"
             onClick={(e) => {
               if (e.target !== e.currentTarget || keyBusy) return
               if (isDragSelectingInside(deleteKeyBoxRef.current)) return
@@ -461,7 +461,7 @@ MOOK_API_KEY=${createdKey}`}
               className="w-full max-w-sm overflow-hidden rounded-xl border border-line bg-panel shadow-2xl shadow-black/50"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-6 pb-2 pt-6">
+              <div className="px-4 pb-2 pt-5 sm:px-6 sm:pt-6">
                 <h3 className="flex items-center gap-1.5 text-base font-semibold tracking-tight text-ink">
                   <AlertIcon size={15} className="shrink-0 text-danger" /> 删除访问密钥
                 </h3>
@@ -470,7 +470,7 @@ MOOK_API_KEY=${createdKey}`}
                   」的记录，使用该密钥的 Agent 会立即失去访问权限且无法恢复。
                 </p>
               </div>
-              <div className="flex justify-end gap-2 px-6 pb-6 pt-4">
+              <div className="flex justify-end gap-2 px-4 pb-5 pt-4 sm:px-6 sm:pb-6">
                 <button
                   type="button"
                   onClick={() => setKeyToDelete(null)}

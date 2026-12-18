@@ -195,7 +195,7 @@ export default function DataTab({ showToast }: Props) {
       {/* 备份密码弹窗 */}
       {pwdModal && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4"
           onClick={(e) => {
             if (e.target !== e.currentTarget || pwdBusy) return
             if (isDragSelectingInside(pwdModalRef.current)) return
@@ -210,7 +210,7 @@ export default function DataTab({ showToast }: Props) {
             className="w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl shadow-black/60"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="border-b border-line px-5 py-4">
+            <div className="border-b border-line px-4 py-3.5 sm:px-5 sm:py-4">
               <h3 className="text-[15px] font-semibold text-ink">
                 {pwdModal === 'export' ? '设置备份密码' : '输入备份密码'}
               </h3>
@@ -226,7 +226,7 @@ export default function DataTab({ showToast }: Props) {
                 if (pwdModal === 'export') confirmExport()
                 else confirmImport()
               }}
-              className="space-y-3 px-5 py-4"
+              className="space-y-3 px-4 py-4 sm:px-5"
             >
               <label className="block">
                 <span className="label">

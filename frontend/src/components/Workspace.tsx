@@ -53,7 +53,7 @@ function AiBadge({ onOpen }: { onOpen: () => void }) {
     <button
       onClick={onOpen}
       title={validated ? '点击配置 / 修改 AI 密钥' : '尚未启用，点击去设置 AI 密钥'}
-      className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs transition-colors duration-150 ${
+      className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors duration-150 sm:px-3 ${
         validated
           ? 'border-accent/25 bg-accent-dim text-accent-bright hover:bg-accent/20'
           : 'border-line bg-panel-2/60 text-faint hover:border-line-strong hover:text-soft'
@@ -64,7 +64,7 @@ function AiBadge({ onOpen }: { onOpen: () => void }) {
         aria-hidden="true"
       />
       <ZapIcon size={12} className="hidden sm:block" />
-      <span className="max-w-[10rem] truncate">
+      <span className="max-w-[5rem] truncate sm:max-w-[10rem]">
         {validated ? `AI · ${friendlyModelName(settings?.model ?? '')}` : 'AI 未启用'}
       </span>
     </button>
@@ -124,8 +124,8 @@ export default function Workspace() {
       >
         跳到主要内容
       </a>
-      <header className="glass flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line/80 px-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+      <header className="glass relative z-40 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line/80 px-3 sm:gap-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
           <button
             onClick={() => navigate('/')}
             title="Mook"
@@ -152,7 +152,7 @@ export default function Workspace() {
                   onClick={() => navigate(item.to)}
                   aria-current={active ? 'page' : undefined}
                   title={item.label}
-                  className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-colors duration-150 ${
+                  className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors duration-150 sm:px-3 ${
                     active
                       ? 'bg-panel text-ink shadow-sm shadow-black/20'
                       : 'text-soft hover:text-ink'
@@ -166,7 +166,7 @@ export default function Workspace() {
           </nav>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <AiBadge
             onOpen={() => {
               setSettingsTab('ai')

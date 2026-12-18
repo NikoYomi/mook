@@ -29,7 +29,7 @@ export function Toast({ toast }: { toast: ToastState | null }) {
   if (!toast) return null
   return createPortal(
     <div
-      className="pointer-events-none fixed left-1/2 top-5 z-[90] -translate-x-1/2 px-4"
+      className="pointer-events-none fixed inset-x-0 bottom-5 z-[90] flex justify-center px-4 sm:bottom-auto sm:top-16"
       role="status"
       aria-live="polite"
     >
@@ -39,7 +39,7 @@ export function Toast({ toast }: { toast: ToastState | null }) {
         ) : (
           <AlertIcon size={15} className="shrink-0 text-danger" />
         )}
-        <span className="min-w-0 break-all">{toast.msg}</span>
+        <span className="min-w-0 break-words">{toast.msg}</span>
       </div>
     </div>,
     document.body,

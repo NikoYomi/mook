@@ -27,7 +27,7 @@ export default function AboutTab() {
         </a>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-6 gap-y-2.5">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-2.5 min-[380px]:grid-cols-2">
         <div className="flex items-center gap-2.5 text-[12px] text-soft">
           <TerminalIcon size={15} className="shrink-0 text-accent" /> 支持多标签 SSH 终端
         </div>

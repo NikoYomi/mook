@@ -67,7 +67,7 @@ export default function AiPanel({ onRun, ownerKey }: Props) {
           value={input}
           onChange={(e) => setState(ownerKey, { input: e.target.value })}
           rows={7}
-          className="input flex-none resize-none font-mono text-xs leading-relaxed"
+          className="input flex-none resize-none font-mono text-base leading-relaxed sm:text-xs"
           placeholder="例如：我运行xx命令，现在输出（粘贴输出），这是什么问题，如何解决？"
         />
         <button

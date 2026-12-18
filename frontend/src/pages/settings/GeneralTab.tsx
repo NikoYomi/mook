@@ -326,7 +326,7 @@ export default function GeneralTab({ showToast, onClose }: Props) {
       {pwdChangeOpen &&
         createPortal(
           <div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm sm:p-4"
             onClick={(e) => {
               if (e.target !== e.currentTarget || verifyBusy || accountBusy) return
               // 框选拖拽保护：输入框内选中文字拖到弹窗外松开时不关闭
@@ -342,7 +342,7 @@ export default function GeneralTab({ showToast, onClose }: Props) {
               className="w-full max-w-sm overflow-hidden rounded-xl border border-line bg-panel shadow-2xl shadow-black/50"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-6 pb-2 pt-6">
+              <div className="px-4 pb-2 pt-5 sm:px-6 sm:pt-6">
                 <h3 className="flex items-center gap-1.5 text-base font-semibold tracking-tight text-ink">
                   <ShieldIcon size={15} className="shrink-0 text-accent" /> 修改登录密码
                 </h3>
@@ -356,7 +356,7 @@ export default function GeneralTab({ showToast, onClose }: Props) {
                   if (pwdVerified) handlePassword(e)
                   else handleVerify(e)
                 }}
-                className="space-y-4 px-6 pt-4"
+                className="space-y-4 px-4 pt-4 sm:px-6"
               >
                 {!pwdVerified ? (
                   <label className="block">
@@ -428,7 +428,7 @@ export default function GeneralTab({ showToast, onClose }: Props) {
                     </label>
                   </>
                 )}
-                <div className="flex justify-end gap-2 border-t border-line pb-6 pt-4">
+                <div className="flex justify-end gap-2 border-t border-line pb-5 pt-4 sm:pb-6">
                   <button
                     type="button"
                     onClick={() => setPwdChangeOpen(false)}

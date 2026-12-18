@@ -128,7 +128,7 @@ export default function Servers() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 border-b border-line/70 px-5 py-4 sm:px-6">
+      <div className="flex shrink-0 flex-col gap-3 border-b border-line/70 px-4 py-3.5 sm:flex-row sm:items-end sm:justify-between sm:px-6 sm:py-4">
         <div className="min-w-0">
           <h1 className="font-display text-xl font-semibold tracking-tight text-ink">
             {t('servers')}
@@ -137,8 +137,8 @@ export default function Servers() {
             {servers.length > 0 ? `共 ${servers.length} 台服务器` : '管理你的 SSH 服务器'}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="relative min-w-0 flex-1 sm:flex-none">
             <SearchIcon
               size={14}
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"
@@ -147,7 +147,7 @@ export default function Servers() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜索名称 / 地址 / 标签…"
-              className="input h-9 w-56 py-1.5 pl-9 pr-8 text-[13px] sm:w-64"
+              className="input h-9 w-full py-1.5 pl-9 pr-8 text-base sm:w-64 sm:text-[13px]"
               aria-label="搜索服务器"
             />
             {query && (
@@ -162,13 +162,13 @@ export default function Servers() {
               </button>
             )}
           </div>
-          <button className="btn-primary" onClick={openCreate} title={t('addServer')}>
+          <button className="btn-primary shrink-0" onClick={openCreate} title={t('addServer')}>
             <PlusIcon size={15} /> {t('addServer')}
           </button>
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
         {loading ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
