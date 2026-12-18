@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -86,6 +87,7 @@ func (s *Server) handleAgentGetServer(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "服务器不存在")
 		return
 	}
+	start := time.Now()
 	result := map[string]any{"server": toAgentServer(srv)}
 	if client, err := s.dialServer(r.Context(), id); err == nil {
 		defer client.Close()
@@ -93,6 +95,10 @@ func (s *Server) handleAgentGetServer(w http.ResponseWriter, r *http.Request) {
 			result["stats"] = stats
 		}
 	}
+	s.recordAudit(r, store.AuditLog{
+		Action: "servers.inspect", ServerID: id, ServerName: srv.Name,
+		DurationMs: auditDurationMs(start),
+	})
 	logAgent(r, http.StatusOK)
 	writeJSON(w, http.StatusOK, result)
 }
@@ -117,6 +123,10 @@ func (s *Server) handleAgentCreateServer(w http.ResponseWriter, r *http.Request)
 		writeErr(w, http.StatusInternalServerError, "保存服务器失败")
 		return
 	}
+	s.recordAudit(r, store.AuditLog{
+		Action: "servers.create", ServerID: created.ID, ServerName: created.Name,
+		Detail: fmt.Sprintf("%s@%s:%d", created.Username, created.Host, created.Port),
+	})
 	logAgent(r, http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{"server": toAgentServer(created)})
 }
@@ -161,6 +171,10 @@ func (s *Server) handleAgentUpdateServer(w http.ResponseWriter, r *http.Request)
 	}
 	s.pool.Invalidate(id)
 	s.dropCPUSample(id)
+	s.recordAudit(r, store.AuditLog{
+		Action: "servers.update", ServerID: updated.ID, ServerName: updated.Name,
+		Detail: fmt.Sprintf("%s@%s:%d", updated.Username, updated.Host, updated.Port),
+	})
 	logAgent(r, http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{"server": toAgentServer(updated)})
 }
@@ -173,6 +187,7 @@ func (s *Server) handleAgentDeleteServer(w http.ResponseWriter, r *http.Request)
 		writeErr(w, http.StatusBadRequest, "无效的服务器 ID")
 		return
 	}
+	existing, _ := s.st.GetServer(r.Context(), id)
 	if err := s.st.DeleteServer(r.Context(), id); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			logAgent(r, http.StatusNotFound)
@@ -185,6 +200,12 @@ func (s *Server) handleAgentDeleteServer(w http.ResponseWriter, r *http.Request)
 	}
 	s.pool.Invalidate(id)
 	s.dropCPUSample(id)
+	entry := store.AuditLog{Action: "servers.delete", ServerID: id}
+	if existing != nil {
+		entry.ServerName = existing.Name
+		entry.Detail = fmt.Sprintf("%s@%s:%d", existing.Username, existing.Host, existing.Port)
+	}
+	s.recordAudit(r, entry)
 	logAgent(r, http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
@@ -219,8 +240,14 @@ func (s *Server) handleAgentExec(w http.ResponseWriter, r *http.Request) {
 	if timeout > maxExecTimeout {
 		timeout = maxExecTimeout
 	}
+	serverName := s.serverNameFor(r.Context(), id)
+	start := time.Now()
 	client, err := s.dialServer(r.Context(), id)
 	if err != nil {
+		s.recordAudit(r, store.AuditLog{
+			Action: "exec", ServerID: id, ServerName: serverName, Detail: cmd,
+			Status: "error", Error: err.Error(), DurationMs: auditDurationMs(start),
+		})
 		logAgent(r, http.StatusBadGateway)
 		writeErr(w, http.StatusBadGateway, "SSH 连接失败："+err.Error())
 		return
@@ -228,6 +255,10 @@ func (s *Server) handleAgentExec(w http.ResponseWriter, r *http.Request) {
 	defer client.Close()
 	output, err := runCommandTimeout(client, cmd, timeout)
 	if err != nil {
+		s.recordAudit(r, store.AuditLog{
+			Action: "exec", ServerID: id, ServerName: serverName, Detail: cmd,
+			Status: "error", Error: err.Error(), DurationMs: auditDurationMs(start),
+		})
 		logAgent(r, http.StatusOK)
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok":      false,
@@ -237,6 +268,10 @@ func (s *Server) handleAgentExec(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	s.recordAudit(r, store.AuditLog{
+		Action: "exec", ServerID: id, ServerName: serverName, Detail: cmd,
+		DurationMs: auditDurationMs(start),
+	})
 	logAgent(r, http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
@@ -254,8 +289,14 @@ func (s *Server) handleAgentListFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dir := cleanRemotePath(r.URL.Query().Get("path"))
+	serverName := s.serverNameFor(r.Context(), id)
+	start := time.Now()
 	sc, release, err := s.openSFTP(r.Context(), id)
 	if err != nil {
+		s.recordAudit(r, store.AuditLog{
+			Action: "files.list", ServerID: id, ServerName: serverName, Detail: dir,
+			Status: "error", Error: err.Error(), DurationMs: auditDurationMs(start),
+		})
 		logAgent(r, http.StatusBadGateway)
 		writeErr(w, http.StatusBadGateway, "SFTP 连接失败："+err.Error())
 		return
@@ -263,6 +304,10 @@ func (s *Server) handleAgentListFiles(w http.ResponseWriter, r *http.Request) {
 	defer release()
 	entries, err := sc.ReadDir(dir)
 	if err != nil {
+		s.recordAudit(r, store.AuditLog{
+			Action: "files.list", ServerID: id, ServerName: serverName, Detail: dir,
+			Status: "error", Error: err.Error(), DurationMs: auditDurationMs(start),
+		})
 		logAgent(r, http.StatusBadGateway)
 		writeErr(w, http.StatusBadGateway, "读取目录失败："+err.Error())
 		return
@@ -278,6 +323,10 @@ func (s *Server) handleAgentListFiles(w http.ResponseWriter, r *http.Request) {
 			Mode:    e.Mode().String(),
 		})
 	}
+	s.recordAudit(r, store.AuditLog{
+		Action: "files.list", ServerID: id, ServerName: serverName, Detail: dir,
+		DurationMs: auditDurationMs(start),
+	})
 	logAgent(r, http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{"path": dir, "entries": out})
 }
@@ -291,8 +340,17 @@ func (s *Server) handleAgentReadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filePath := cleanRemotePath(r.URL.Query().Get("path"))
+	serverName := s.serverNameFor(r.Context(), id)
+	start := time.Now()
+	auditErr := func(msg string) {
+		s.recordAudit(r, store.AuditLog{
+			Action: "files.read", ServerID: id, ServerName: serverName, Detail: filePath,
+			Status: "error", Error: msg, DurationMs: auditDurationMs(start),
+		})
+	}
 	sc, release, err := s.openSFTP(r.Context(), id)
 	if err != nil {
+		auditErr(err.Error())
 		logAgent(r, http.StatusBadGateway)
 		writeErr(w, http.StatusBadGateway, "SFTP 连接失败："+err.Error())
 		return
@@ -300,17 +358,20 @@ func (s *Server) handleAgentReadFile(w http.ResponseWriter, r *http.Request) {
 	defer release()
 	info, err := sc.Stat(filePath)
 	if err != nil {
+		auditErr("文件不存在")
 		logAgent(r, http.StatusNotFound)
 		writeErr(w, http.StatusNotFound, "文件不存在")
 		return
 	}
 	if info.IsDir() {
+		auditErr("该路径是目录")
 		logAgent(r, http.StatusBadRequest)
 		writeErr(w, http.StatusBadRequest, "该路径是目录，请用列目录接口")
 		return
 	}
 	f, err := sc.Open(filePath)
 	if err != nil {
+		auditErr(err.Error())
 		logAgent(r, http.StatusBadGateway)
 		writeErr(w, http.StatusBadGateway, "打开文件失败："+err.Error())
 		return
@@ -318,6 +379,7 @@ func (s *Server) handleAgentReadFile(w http.ResponseWriter, r *http.Request) {
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, maxAgentReadBytes+1))
 	if err != nil {
+		auditErr(err.Error())
 		logAgent(r, http.StatusBadGateway)
 		writeErr(w, http.StatusBadGateway, "读取文件失败："+err.Error())
 		return
@@ -326,6 +388,10 @@ func (s *Server) handleAgentReadFile(w http.ResponseWriter, r *http.Request) {
 	if truncated {
 		data = data[:maxAgentReadBytes]
 	}
+	s.recordAudit(r, store.AuditLog{
+		Action: "files.read", ServerID: id, ServerName: serverName, Detail: filePath,
+		DurationMs: auditDurationMs(start),
+	})
 	logAgent(r, http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"path":      filePath,
@@ -358,8 +424,17 @@ func (s *Server) handleAgentWriteFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filePath := cleanRemotePath(in.Path)
+	serverName := s.serverNameFor(r.Context(), id)
+	start := time.Now()
+	auditErr := func(msg string) {
+		s.recordAudit(r, store.AuditLog{
+			Action: "files.write", ServerID: id, ServerName: serverName, Detail: filePath,
+			Status: "error", Error: msg, DurationMs: auditDurationMs(start),
+		})
+	}
 	sc, release, err := s.openSFTP(r.Context(), id)
 	if err != nil {
+		auditErr(err.Error())
 		logAgent(r, http.StatusBadGateway)
 		writeErr(w, http.StatusBadGateway, "SFTP 连接失败："+err.Error())
 		return
@@ -367,21 +442,29 @@ func (s *Server) handleAgentWriteFile(w http.ResponseWriter, r *http.Request) {
 	defer release()
 	f, err := sc.Create(filePath)
 	if err != nil {
+		auditErr(err.Error())
 		logAgent(r, http.StatusBadGateway)
 		writeErr(w, http.StatusBadGateway, "创建文件失败："+err.Error())
 		return
 	}
 	if _, err := f.Write([]byte(in.Content)); err != nil {
 		f.Close()
+		auditErr(err.Error())
 		logAgent(r, http.StatusBadGateway)
 		writeErr(w, http.StatusBadGateway, "写入文件失败："+err.Error())
 		return
 	}
 	if err := f.Close(); err != nil {
+		auditErr(err.Error())
 		logAgent(r, http.StatusBadGateway)
 		writeErr(w, http.StatusBadGateway, "写入文件失败："+err.Error())
 		return
 	}
+	s.recordAudit(r, store.AuditLog{
+		Action: "files.write", ServerID: id, ServerName: serverName,
+		Detail:     fmt.Sprintf("%s（%d 字节）", filePath, len(in.Content)),
+		DurationMs: auditDurationMs(start),
+	})
 	logAgent(r, http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":    true,
@@ -430,6 +513,10 @@ func (s *Server) handleAgentCreateCommand(w http.ResponseWriter, r *http.Request
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.recordAudit(r, store.AuditLog{
+		Action: "commands.create",
+		Detail: created.Name + "：" + created.Command,
+	})
 	logAgent(r, http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{"command": created})
 }
@@ -465,6 +552,10 @@ func (s *Server) handleAgentUpdateCommand(w http.ResponseWriter, r *http.Request
 		writeErr(w, http.StatusInternalServerError, "更新命令失败")
 		return
 	}
+	s.recordAudit(r, store.AuditLog{
+		Action: "commands.update",
+		Detail: updated.Name + "：" + updated.Command,
+	})
 	logAgent(r, http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{"command": updated})
 }
@@ -477,6 +568,7 @@ func (s *Server) handleAgentDeleteCommand(w http.ResponseWriter, r *http.Request
 		writeErr(w, http.StatusBadRequest, "无效的命令 ID")
 		return
 	}
+	existing, _ := s.st.GetCommonCommand(r.Context(), id)
 	if err := s.st.DeleteCommonCommand(r.Context(), id); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			logAgent(r, http.StatusNotFound)
@@ -487,6 +579,11 @@ func (s *Server) handleAgentDeleteCommand(w http.ResponseWriter, r *http.Request
 		writeErr(w, http.StatusInternalServerError, "删除命令失败")
 		return
 	}
+	detail := id
+	if existing != nil {
+		detail = existing.Name + "：" + existing.Command
+	}
+	s.recordAudit(r, store.AuditLog{Action: "commands.delete", Detail: detail})
 	logAgent(r, http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
@@ -504,6 +601,11 @@ func (s *Server) handleAgentUseCommand(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "记录使用失败")
 		return
 	}
+	detail := id
+	if existing, err := s.st.GetCommonCommand(r.Context(), id); err == nil && existing != nil {
+		detail = existing.Name + "：" + existing.Command
+	}
+	s.recordAudit(r, store.AuditLog{Action: "commands.use", Detail: detail})
 	logAgent(r, http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

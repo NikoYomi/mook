@@ -115,6 +115,8 @@ var migrations = []migration{
 	{version: 2, apply: migrateV2},
 	{version: 3, apply: migrateV3},
 	{version: 4, apply: migrateV4},
+	{version: 5, apply: migrateV5},
+	{version: 6, apply: migrateV6},
 }
 
 // migrateV1 creates the original v0.4.6 tables and incremental columns.
@@ -211,6 +213,47 @@ func migrateV3(tx *sql.Tx) error {
 
 func migrateV4(tx *sql.Tx) error {
 	_, err := tx.Exec(`CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at)`)
+	return err
+}
+
+// migrateV5 adds the agent audit log (who did what, on which server, when).
+func migrateV5(tx *sql.Tx) error {
+	if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS audit_logs (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		key_id INTEGER NOT NULL DEFAULT 0,
+		key_name TEXT NOT NULL DEFAULT '',
+		key_prefix TEXT NOT NULL DEFAULT '',
+		action TEXT NOT NULL,
+		server_id INTEGER NOT NULL DEFAULT 0,
+		server_name TEXT NOT NULL DEFAULT '',
+		detail TEXT NOT NULL DEFAULT '',
+		status TEXT NOT NULL DEFAULT 'ok',
+		error TEXT NOT NULL DEFAULT '',
+		duration_ms INTEGER NOT NULL DEFAULT 0,
+		created_at TEXT NOT NULL
+	)`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at)`); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`CREATE INDEX IF NOT EXISTS idx_audit_server ON audit_logs(server_id)`)
+	return err
+}
+
+// migrateV6 adds persisted AI conversation history.
+func migrateV6(tx *sql.Tx) error {
+	if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS ai_history (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		kind TEXT NOT NULL DEFAULT 'analyze',
+		context TEXT NOT NULL DEFAULT '',
+		prompt TEXT NOT NULL DEFAULT '',
+		response TEXT NOT NULL DEFAULT '',
+		created_at TEXT NOT NULL
+	)`); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`CREATE INDEX IF NOT EXISTS idx_ai_history_created ON ai_history(created_at)`)
 	return err
 }
 

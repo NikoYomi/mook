@@ -23,6 +23,8 @@ type Config struct {
 	// SSHHostKey controls SSH host key verification: "tofu" (default, trust on
 	// first use) or "off" (legacy InsecureIgnoreHostKey behaviour).
 	SSHHostKey string
+	// UpdateURL is the release endpoint queried by GET /api/version.
+	UpdateURL string
 }
 
 // Load reads configuration from the environment.
@@ -41,6 +43,7 @@ func Load() *Config {
 		Secret:      os.Getenv("MOOK_SECRET"),
 		TrustProxy:  getenvBool("MOOK_TRUST_PROXY"),
 		SSHHostKey:  normalizeSSHHostKey(os.Getenv("MOOK_SSH_HOSTKEY")),
+		UpdateURL:   getenv("MOOK_UPDATE_URL", "https://api.github.com/repos/NikoYomi/mook/releases/latest"),
 	}
 }
 

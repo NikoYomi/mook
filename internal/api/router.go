@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"sync"
+	"time"
 
 	"mook/internal/auth"
 	"mook/internal/config"
@@ -25,6 +26,10 @@ type Server struct {
 
 	cpuMu   sync.Mutex
 	cpuPrev map[int64]cpuSample
+
+	versionMu        sync.Mutex
+	versionCache     *versionCheck
+	versionCheckedAt time.Time
 }
 
 // New constructs the API server with its dependencies.
@@ -80,6 +85,12 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/ai/analyze", authed(http.HandlerFunc(s.handleAIAnalyze)))
 	mux.Handle("GET /api/ai/models", authed(http.HandlerFunc(s.handleListAIModels)))
 	mux.Handle("POST /api/ai/models", authed(http.HandlerFunc(s.handleListAIModels)))
+	mux.Handle("GET /api/ai/history", authed(http.HandlerFunc(s.handleListAIHistory)))
+	mux.Handle("DELETE /api/ai/history", authed(http.HandlerFunc(s.handleClearAIHistory)))
+	mux.Handle("DELETE /api/ai/history/{id}", authed(http.HandlerFunc(s.handleDeleteAIHistory)))
+	mux.Handle("GET /api/version", authed(http.HandlerFunc(s.handleVersionCheck)))
+	mux.Handle("GET /api/audit", authed(http.HandlerFunc(s.handleListAudit)))
+	mux.Handle("DELETE /api/audit", authed(http.HandlerFunc(s.handleClearAudit)))
 	mux.Handle("POST /api/me/username", authed(http.HandlerFunc(s.handleChangeUsername)))
 	mux.Handle("POST /api/me/verify-password", authed(http.HandlerFunc(s.handleVerifyPassword)))
 	mux.Handle("POST /api/me/password", authed(http.HandlerFunc(s.handleChangePassword)))
