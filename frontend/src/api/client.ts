@@ -89,6 +89,17 @@ export interface CommonCommandItem {
   category?: string
   usage_count?: number
   pinned?: boolean
+  scope?: 'all' | 'hosts'
+  server_ids?: number[]
+}
+
+export interface CommandPayload {
+  name?: string
+  command?: string
+  category?: string
+  pinned?: boolean
+  scope?: 'all' | 'hosts'
+  server_ids?: number[]
 }
 
 export interface ServerStats {
@@ -250,7 +261,7 @@ export const api = {
   clearAIHistory: () => request<{ ok: boolean }>('/api/ai/history', { method: 'DELETE' }),
 
   // ---- 版本检查 ----
-  checkVersion: () => request<VersionInfo>('/api/version'),
+  checkVersion: (force = false) => request<VersionInfo>(`/api/version${force ? '?force=1' : ''}`),
 
   // ---- Agent 审计日志 ----
   listAudit: (params: { limit?: number; offset?: number; server_id?: number; action?: string; q?: string }) => {
@@ -289,9 +300,19 @@ export const api = {
   serverStats: (id: number) => request<ServerStats>(`/api/servers/${id}/stats`),
 
   // ---- 常用命令（持久化于服务端 /data）----
-  listCommands: () => request<CommonCommandItem[]>('/api/commands'),
+  listCommands: (serverId?: number) =>
+    request<CommonCommandItem[]>(`/api/commands${serverId ? `?server_id=${serverId}` : ''}`),
   saveCommands: (commands: CommonCommandItem[]) =>
     request<{ ok: boolean }>('/api/commands', { method: 'PUT', body: JSON.stringify(commands) }),
+  createCommand: (c: CommandPayload) =>
+    request<{ command: CommonCommandItem }>('/api/commands', { method: 'POST', body: JSON.stringify(c) }),
+  updateCommand: (id: string, c: CommandPayload) =>
+    request<{ command: CommonCommandItem }>(`/api/commands/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(c),
+    }),
+  deleteCommand: (id: string) =>
+    request<{ ok: boolean }>(`/api/commands/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   useCommand: (id: string) =>
     request<{ ok: boolean }>(`/api/commands/${encodeURIComponent(id)}/use`, { method: 'POST' }),
 

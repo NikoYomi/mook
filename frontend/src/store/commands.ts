@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { api, CommonCommandItem } from '../api/client'
+import { api, type CommandPayload, type CommonCommandItem } from '../api/client'
+
+export type CommandScope = 'all' | 'hosts'
 
 export interface CommandItem {
   id: string
@@ -10,23 +12,21 @@ export interface CommandItem {
   createdAt: number
   usageCount?: number
   pinned?: boolean
+  scope: CommandScope
+  serverIds: number[]
 }
 
 interface CommandsState {
   commands: CommandItem[]
   synced: boolean
   init: () => Promise<void>
-  add: (c: { name: string; command: string; category?: string }) => void
-  update: (id: string, c: { name: string; command: string; category?: string }) => void
-  remove: (id: string) => void
+  reload: () => Promise<void>
+  add: (c: CommandPayload) => Promise<CommandItem>
+  update: (id: string, c: CommandPayload) => Promise<void>
+  remove: (id: string) => Promise<void>
   replace: (commands: CommandItem[]) => void
   use: (id: string) => Promise<void>
-  togglePin: (id: string) => void
-}
-
-function uid(): string {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
-  return `cmd-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+  togglePin: (id: string) => Promise<void>
 }
 
 // 排序：置顶优先 → 使用次数降序 → 保持原相对顺序
@@ -44,6 +44,7 @@ export function sortCommands(list: CommandItem[]): CommandItem[] {
 
 // 服务端条目 → 本地条目
 function fromServer(c: CommonCommandItem): CommandItem {
+  const scope: CommandScope = c.scope === 'hosts' ? 'hosts' : 'all'
   return {
     id: c.id,
     name: c.name,
@@ -52,35 +53,42 @@ function fromServer(c: CommonCommandItem): CommandItem {
     createdAt: 0,
     usageCount: c.usage_count ?? 0,
     pinned: !!c.pinned,
+    scope,
+    serverIds: scope === 'hosts' ? (c.server_ids ?? []) : [],
   }
 }
 
-// 变更后推送到服务端（持久化到 /data，容器重建不丢失）
-function sync(commands: CommandItem[]) {
-  const payload: CommonCommandItem[] = commands.map((c) => ({
+function toServer(c: CommandItem): CommonCommandItem {
+  return {
     id: c.id,
     name: c.name,
     command: c.command,
     category: c.category,
     usage_count: c.usageCount ?? 0,
     pinned: !!c.pinned,
-  }))
-  api.saveCommands(payload).catch((err) => {
+    scope: c.scope,
+    server_ids: c.scope === 'hosts' ? c.serverIds : [],
+  }
+}
+
+// 全量替换（旧版备份还原 / 首次写入默认命令）时推送到服务端
+function sync(commands: CommandItem[]) {
+  api.saveCommands(commands.map(toServer)).catch((err) => {
     console.warn('同步常用命令到服务端失败：', err)
   })
 }
 
 const DEFAULTS: CommandItem[] = [
-  { id: 'seed-1', name: '容器列表', command: 'docker ps -a', category: 'Docker', createdAt: 0 },
-  { id: 'seed-2', name: '容器资源监控', command: 'docker stats', category: 'Docker', createdAt: 0 },
-  { id: 'seed-3', name: '镜像列表', command: 'docker images', category: 'Docker', createdAt: 0 },
-  { id: 'seed-4', name: '容器日志（最近运行）', command: 'docker logs -f --tail 100 $(docker ps -q | head -1)', category: 'Docker', createdAt: 0 },
-  { id: 'seed-5', name: 'Docker 磁盘占用', command: 'docker system df', category: 'Docker', createdAt: 0 },
-  { id: 'seed-6', name: 'Compose 服务状态', command: 'docker compose ps', category: 'Compose', createdAt: 0 },
-  { id: 'seed-7', name: 'Compose 日志（跟随）', command: 'docker compose logs --tail 100 -f', category: 'Compose', createdAt: 0 },
-  { id: 'seed-8', name: 'Compose 启动', command: 'docker compose up -d', category: 'Compose', createdAt: 0 },
-  { id: 'seed-9', name: 'Compose 停止', command: 'docker compose down', category: 'Compose', createdAt: 0 },
-  { id: 'seed-10', name: 'Compose 重启', command: 'docker compose restart', category: 'Compose', createdAt: 0 },
+  { id: 'seed-1', name: '容器列表', command: 'docker ps -a', category: 'Docker', createdAt: 0, scope: 'all', serverIds: [] },
+  { id: 'seed-2', name: '容器资源监控', command: 'docker stats', category: 'Docker', createdAt: 0, scope: 'all', serverIds: [] },
+  { id: 'seed-3', name: '镜像列表', command: 'docker images', category: 'Docker', createdAt: 0, scope: 'all', serverIds: [] },
+  { id: 'seed-4', name: '容器日志（最近运行）', command: 'docker logs -f --tail 100 $(docker ps -q | head -1)', category: 'Docker', createdAt: 0, scope: 'all', serverIds: [] },
+  { id: 'seed-5', name: 'Docker 磁盘占用', command: 'docker system df', category: 'Docker', createdAt: 0, scope: 'all', serverIds: [] },
+  { id: 'seed-6', name: 'Compose 服务状态', command: 'docker compose ps', category: 'Compose', createdAt: 0, scope: 'all', serverIds: [] },
+  { id: 'seed-7', name: 'Compose 日志（跟随）', command: 'docker compose logs --tail 100 -f', category: 'Compose', createdAt: 0, scope: 'all', serverIds: [] },
+  { id: 'seed-8', name: 'Compose 启动', command: 'docker compose up -d', category: 'Compose', createdAt: 0, scope: 'all', serverIds: [] },
+  { id: 'seed-9', name: 'Compose 停止', command: 'docker compose down', category: 'Compose', createdAt: 0, scope: 'all', serverIds: [] },
+  { id: 'seed-10', name: 'Compose 重启', command: 'docker compose restart', category: 'Compose', createdAt: 0, scope: 'all', serverIds: [] },
 ]
 
 // 旧版默认命令（v1），用于版本迁移时识别「仍是默认值、未自定义」的用户
@@ -100,37 +108,46 @@ export const useCommands = create<CommandsState>()(
           }
           // 服务端尚无记录：把当前（默认或本地自定义）命令首次写入 /data
           const current = sortCommands(get().commands)
-          await api.saveCommands(
-            current.map((c) => ({
-              id: c.id,
-              name: c.name,
-              command: c.command,
-              category: c.category,
-              usage_count: c.usageCount ?? 0,
-              pinned: !!c.pinned,
-            })),
-          )
+          await api.saveCommands(current.map(toServer))
           set({ commands: current, synced: true })
         } catch {
           set({ synced: false })
         }
       },
-      add: (c) => {
-        const next = sortCommands([{ ...c, id: uid(), createdAt: Date.now() }, ...get().commands])
-        set({ commands: next })
-        if (get().synced) sync(next)
+      async reload() {
+        try {
+          const list = await api.listCommands()
+          set({ commands: sortCommands(list.map(fromServer)), synced: true })
+        } catch {
+          set({ synced: false })
+        }
       },
-      update: (id, c) => {
-        const next = sortCommands(get().commands.map((x) => (x.id === id ? { ...x, ...c } : x)))
-        set({ commands: next })
-        if (get().synced) sync(next)
+      async add(c) {
+        const res = await api.createCommand({
+          name: c.name,
+          command: c.command,
+          category: c.category,
+          pinned: c.pinned ?? false,
+          scope: c.scope ?? 'all',
+          server_ids: c.server_ids ?? [],
+        })
+        const item = fromServer(res.command)
+        set({ commands: sortCommands([item, ...get().commands]), synced: true })
+        return item
       },
-      remove: (id) => {
-        const next = sortCommands(get().commands.filter((x) => x.id !== id))
-        set({ commands: next })
-        if (get().synced) sync(next)
+      async update(id, c) {
+        const res = await api.updateCommand(id, c)
+        const item = fromServer(res.command)
+        set({
+          commands: sortCommands(get().commands.map((x) => (x.id === id ? item : x))),
+          synced: true,
+        })
       },
-      replace: (commands) => {
+      async remove(id) {
+        await api.deleteCommand(id)
+        set({ commands: sortCommands(get().commands.filter((x) => x.id !== id)), synced: true })
+      },
+      replace(commands) {
         const next = sortCommands(commands)
         set({ commands: next })
         if (get().synced) sync(next)
@@ -147,21 +164,24 @@ export const useCommands = create<CommandsState>()(
           console.warn('记录命令使用次数失败：', err)
         }
       },
-      togglePin(id) {
-        const next = sortCommands(
-          get().commands.map((x) => (x.id === id ? { ...x, pinned: !x.pinned } : x)),
-        )
-        set({ commands: next })
-        if (get().synced) sync(next)
+      async togglePin(id) {
+        const cur = get().commands.find((x) => x.id === id)
+        if (!cur) return
+        const res = await api.updateCommand(id, { pinned: !cur.pinned })
+        const item = fromServer(res.command)
+        set({
+          commands: sortCommands(get().commands.map((x) => (x.id === id ? item : x))),
+          synced: true,
+        })
       },
     }),
     {
       name: 'mook.commands',
-      version: 3,
+      version: 4,
       migrate(persisted, version) {
         const raw = persisted as { commands?: CommandItem[] } | undefined
-        const list = raw?.commands
-        // v1：旧版 6 条默认命令 → 新默认；v2 及以后保留（新字段使用默认值）
+        let list = raw?.commands
+        // v1：旧版 6 条默认命令 → 新默认
         if (version < 2 && Array.isArray(list)) {
           const ids = list.map((c) => c.id)
           const isOldDefaults =
@@ -170,6 +190,15 @@ export const useCommands = create<CommandsState>()(
           if (isOldDefaults) {
             return { ...raw, commands: DEFAULTS }
           }
+        }
+        // v4：补齐适用范围字段（旧命令一律视为通用）
+        if (version < 4 && Array.isArray(list)) {
+          list = list.map((c) => ({
+            ...c,
+            scope: c.scope === 'hosts' ? 'hosts' : 'all',
+            serverIds: Array.isArray(c.serverIds) ? c.serverIds : [],
+          }))
+          return { ...raw, commands: list }
         }
         return raw
       },

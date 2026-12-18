@@ -50,6 +50,23 @@ export default function App() {
     return () => mql.removeEventListener('change', onChange)
   }, [theme])
 
+  // 移动端软键盘弹出/收起时同步可视视口高度，避免终端输入区被键盘遮挡
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const apply = () => {
+      document.documentElement.style.setProperty('--app-height', `${Math.round(vv.height)}px`)
+    }
+    apply()
+    vv.addEventListener('resize', apply)
+    vv.addEventListener('scroll', apply)
+    return () => {
+      vv.removeEventListener('resize', apply)
+      vv.removeEventListener('scroll', apply)
+      document.documentElement.style.removeProperty('--app-height')
+    }
+  }, [])
+
   return (
     <Routes>
       <Route path="/login" element={<Login />} />

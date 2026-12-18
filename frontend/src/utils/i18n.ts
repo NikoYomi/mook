@@ -16,6 +16,7 @@ const zh: Dict = {
   // 导航
   servers: '服务器',
   terminal: '终端',
+  commands: '命令',
   audit: '审计',
   settings: '设置',
   logout: '退出登录',
@@ -72,6 +73,7 @@ const en: Dict = {
 
   servers: 'Servers',
   terminal: 'Terminal',
+  commands: 'Commands',
   audit: 'Audit',
   settings: 'Settings',
   logout: 'Log out',

@@ -4,7 +4,19 @@ import { api, type VersionInfo } from '../api/client'
 interface VersionState {
   info: VersionInfo | null
   loading: boolean
-  check: () => Promise<void>
+  autoCheck: boolean
+  check: (force?: boolean) => Promise<void>
+  setAutoCheck: (v: boolean) => void
+}
+
+const AUTO_KEY = 'mook.update.autoCheck'
+
+function readAutoCheck(): boolean {
+  try {
+    return localStorage.getItem(AUTO_KEY) !== '0'
+  } catch {
+    return true
+  }
 }
 
 function parseVer(v: string): number[] {
@@ -61,11 +73,12 @@ async function browserCheck(current: string): Promise<VersionInfo | null> {
 export const useVersion = create<VersionState>((set, get) => ({
   info: null,
   loading: false,
-  check: async () => {
+  autoCheck: readAutoCheck(),
+  check: async (force = false) => {
     if (get().loading) return
     set({ loading: true })
     try {
-      let info = await api.checkVersion()
+      let info = await api.checkVersion(force)
       if (info.error) {
         const fallback = await browserCheck(info.current)
         if (fallback) info = fallback
@@ -75,6 +88,14 @@ export const useVersion = create<VersionState>((set, get) => ({
       /* 网络异常时保持上次结果 */
     } finally {
       set({ loading: false })
+    }
+  },
+  setAutoCheck: (v) => {
+    set({ autoCheck: v })
+    try {
+      localStorage.setItem(AUTO_KEY, v ? '1' : '0')
+    } catch {
+      /* ignore */
     }
   },
 }))

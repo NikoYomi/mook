@@ -10,8 +10,15 @@ import Servers from '../pages/Servers'
 import type { SettingsTab } from '../pages/Settings'
 import { friendlyModelName } from '../utils/command'
 import { APP_VERSION } from '../version'
+import UpdateNotice, {
+  ignoreUpdateVersion,
+  isUpdateIgnored,
+  isUpdateSnoozed,
+  snoozeUpdateVersion,
+} from './UpdateNotice'
 import {
   ChevronDownIcon,
+  CommandIcon,
   HistoryIcon,
   LogOutIcon,
   ServerIcon,
@@ -26,11 +33,13 @@ import type { IconProps } from './icons'
 const Terminal = lazy(() => import('../pages/Terminal'))
 const SettingsModal = lazy(() => import('../pages/Settings'))
 const Audit = lazy(() => import('../pages/Audit'))
+const Commands = lazy(() => import('../pages/Commands'))
 
-type View = 'terminal' | 'servers' | 'audit'
+type View = 'terminal' | 'servers' | 'commands' | 'audit'
 
 function viewOf(pathname: string): View {
   if (pathname.startsWith('/terminal')) return 'terminal'
+  if (pathname.startsWith('/commands')) return 'commands'
   if (pathname.startsWith('/audit')) return 'audit'
   return 'servers'
 }
@@ -46,6 +55,7 @@ function navItems(t: (k: string) => string): NavItem[] {
   return [
     { key: 'servers', label: t('servers'), to: '/', icon: ServerIcon },
     { key: 'terminal', label: t('terminal'), to: '/terminal', icon: TerminalIcon },
+    { key: 'commands', label: t('commands'), to: '/commands', icon: CommandIcon },
     { key: 'audit', label: t('audit'), to: '/audit', icon: HistoryIcon },
   ]
 }
@@ -86,6 +96,9 @@ export default function Workspace() {
   const refreshAi = useAi((s) => s.refresh)
   const initCommands = useCommands((s) => s.init)
   const checkVersion = useVersion((s) => s.check)
+  const autoCheck = useVersion((s) => s.autoCheck)
+  const versionInfo = useVersion((s) => s.info)
+  const [closedNotice, setClosedNotice] = useState<string | null>(null)
   const view = viewOf(pathname)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -106,12 +119,13 @@ export default function Workspace() {
     initCommands()
   }, [initCommands])
 
-  // 登录后自动检查最新版本，并每 6 小时复查一次
+  // 登录后自动检查最新版本（可在设置 → 关于关闭），每 6 小时复查一次
   useEffect(() => {
-    checkVersion()
-    const timer = window.setInterval(checkVersion, 6 * 60 * 60 * 1000)
+    if (!autoCheck) return
+    void checkVersion()
+    const timer = window.setInterval(() => void checkVersion(), 6 * 60 * 60 * 1000)
     return () => window.clearInterval(timer)
-  }, [checkVersion])
+  }, [checkVersion, autoCheck])
 
   useEffect(() => {
     function onDocClick(e: MouseEvent) {
@@ -242,7 +256,7 @@ export default function Workspace() {
                   </button>
                 </div>
                 <div className="border-t border-line px-3.5 py-2 text-[11px] text-faint">
-                  Mook v{APP_VERSION}
+                  Mook v{versionInfo?.current ?? APP_VERSION}
                 </div>
               </div>
             )}
@@ -266,6 +280,17 @@ export default function Workspace() {
           </div>
         )}
         {view === 'servers' && <Servers />}
+        {view === 'commands' && (
+          <Suspense
+            fallback={
+              <div className="flex h-full items-center justify-center text-xs text-faint">
+                正在加载常用命令…
+              </div>
+            }
+          >
+            <Commands />
+          </Suspense>
+        )}
         {view === 'audit' && (
           <Suspense
             fallback={
@@ -288,6 +313,30 @@ export default function Workspace() {
           />
         </Suspense>
       )}
+
+      {(() => {
+        const latest = versionInfo?.has_update && versionInfo.latest ? versionInfo.latest : ''
+        const show =
+          Boolean(latest) &&
+          closedNotice !== latest &&
+          !isUpdateIgnored(latest) &&
+          !isUpdateSnoozed(latest)
+        if (!show || !versionInfo) return null
+        return (
+          <UpdateNotice
+            info={versionInfo}
+            onClose={() => setClosedNotice(latest)}
+            onSnooze={() => {
+              snoozeUpdateVersion(latest)
+              setClosedNotice(latest)
+            }}
+            onIgnore={() => {
+              ignoreUpdateVersion(latest)
+              setClosedNotice(latest)
+            }}
+          />
+        )
+      })()}
     </div>
   )
 }

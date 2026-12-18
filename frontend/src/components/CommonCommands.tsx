@@ -1,44 +1,83 @@
 import { useEffect, useMemo, useState } from 'react'
-import Modal from './Modal'
+import CommandForm from './CommandForm'
+import { Toast, useToast } from './Toast'
 import { useCommands, type CommandItem } from '../store/commands'
-import { api } from '../api/client'
-import { extractCommand } from '../utils/command'
+import { useServers } from '../store/servers'
 import {
   CommandIcon,
-  LoaderIcon,
   PencilIcon,
   PlayIcon,
   PlusIcon,
   SearchIcon,
-  SparklesIcon,
+  ServerIcon,
   StarIcon,
   TrashIcon,
 } from './icons'
 
 interface Props {
   onRun: (command: string) => void
+  /** 当前终端对应的服务器：用于只显示该主机可用的命令 */
+  serverId?: number | null
 }
 
-export default function CommonCommands({ onRun }: Props) {
+export default function CommonCommands({ onRun, serverId }: Props) {
   const { commands, add, update, remove, use, togglePin } = useCommands()
+  const servers = useServers((s) => s.servers)
   const [query, setQuery] = useState('')
+  const [scopeFilter, setScopeFilter] = useState<'all' | 'host' | 'global'>('all')
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<CommandItem | null>(null)
+  const { toast, showToast } = useToast(2000)
+
+  useEffect(() => {
+    setScopeFilter('all')
+  }, [serverId])
+
+  const serverName = (id: number) => servers.find((s) => s.id === id)?.name
+
+  // 只保留当前主机可用的命令（通用 + 分配给该主机的）
+  const scoped = useMemo(() => {
+    if (serverId == null) return commands
+    return commands.filter((c) => c.scope !== 'hosts' || c.serverIds.includes(serverId))
+  }, [commands, serverId])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return commands
-    return commands.filter(
-      (c) =>
+    return scoped.filter((c) => {
+      if (serverId != null) {
+        if (scopeFilter === 'host' && !(c.scope === 'hosts' && c.serverIds.includes(serverId))) return false
+        if (scopeFilter === 'global' && c.scope === 'hosts') return false
+      }
+      if (!q) return true
+      return (
         c.name.toLowerCase().includes(q) ||
         c.command.toLowerCase().includes(q) ||
-        (c.category ?? '').toLowerCase().includes(q),
-    )
-  }, [commands, query])
+        (c.category ?? '').toLowerCase().includes(q)
+      )
+    })
+  }, [scoped, query, scopeFilter, serverId])
 
   function handleRun(c: CommandItem) {
     onRun(c.command)
     void use(c.id) // 记录使用次数（自动排序依据），失败不影响运行
+  }
+
+  async function handleRemove(c: CommandItem) {
+    if (!window.confirm(`确定删除命令「${c.name}」吗？`)) return
+    try {
+      await remove(c.id)
+      showToast('已删除')
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '删除失败', 'err')
+    }
+  }
+
+  async function handleTogglePin(c: CommandItem) {
+    try {
+      await togglePin(c.id)
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '操作失败', 'err')
+    }
   }
 
   return (
@@ -70,6 +109,32 @@ export default function CommonCommands({ onRun }: Props) {
         </button>
       </div>
 
+      {serverId != null && (
+        <div className="flex shrink-0 items-center gap-1 border-b border-line px-3 py-1.5">
+          {(
+            [
+              { key: 'all', label: '全部' },
+              { key: 'host', label: '本机' },
+              { key: 'global', label: '通用' },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => setScopeFilter(f.key)}
+              aria-pressed={scopeFilter === f.key}
+              className={`cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition-colors duration-150 ${
+                scopeFilter === f.key
+                  ? 'bg-accent-dim text-accent-bright'
+                  : 'text-faint hover:bg-panel-2 hover:text-ink'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
         {filtered.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
@@ -77,7 +142,11 @@ export default function CommonCommands({ onRun }: Props) {
               <CommandIcon size={22} />
             </span>
             <p className="text-[13px] text-soft">
-              {commands.length === 0 ? '还没有常用命令' : '没有匹配的命令'}
+              {commands.length === 0
+                ? '还没有常用命令'
+                : scopeFilter === 'host'
+                  ? '这台主机还没有专属命令'
+                  : '没有匹配的命令'}
             </p>
             {commands.length === 0 && (
               <button
@@ -93,237 +162,121 @@ export default function CommonCommands({ onRun }: Props) {
             )}
           </div>
         ) : (
-          filtered.map((c) => (
-            <div
-              key={c.id}
-              className={`group rounded-xl border bg-panel-2/70 p-2.5 transition-colors duration-150 hover:border-line-strong hover:bg-panel-2 ${
-                c.pinned ? 'border-accent/35' : 'border-line'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  {c.pinned ? (
-                    <StarIcon size={14} className="shrink-0 fill-accent text-accent" />
-                  ) : (
-                    <CommandIcon size={14} className="shrink-0 text-accent" />
-                  )}
-                  <span className="truncate text-[13px] font-medium text-ink">{c.name}</span>
-                </div>
-                <div className="flex shrink-0 items-center gap-0.5">
-                  <button
-                    onClick={() => handleRun(c)}
-                    className="mr-0.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg bg-accent-dim text-accent transition-colors duration-150 hover:bg-accent/20"
-                    title="在终端中运行"
-                    aria-label={`运行 ${c.name}`}
-                  >
-                    <PlayIcon size={12} />
-                  </button>
-                  <div className="flex items-center gap-0.5 sm:opacity-0 sm:transition-opacity sm:duration-150 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-                  <button
-                    onClick={() => togglePin(c.id)}
-                    className={`icon-btn h-6 w-6 ${c.pinned ? 'text-accent' : 'hover:text-accent'}`}
-                    title={c.pinned ? '取消置顶' : '置顶到最前'}
-                    aria-label={c.pinned ? `取消置顶 ${c.name}` : `置顶 ${c.name}`}
-                  >
-                    <StarIcon size={13} />
-                  </button>
-                  <button
-                    onClick={() => {
-                      setEditing(c)
-                      setFormOpen(true)
-                    }}
-                    className="icon-btn h-6 w-6"
-                    title="编辑"
-                    aria-label={`编辑 ${c.name}`}
-                  >
-                    <PencilIcon size={13} />
-                  </button>
-                  <button
-                    onClick={() => remove(c.id)}
-                    className="icon-btn h-6 w-6 hover:text-danger"
-                    title="删除"
-                    aria-label={`删除 ${c.name}`}
-                  >
-                    <TrashIcon size={13} />
-                  </button>
+          filtered.map((c) => {
+            const hostOnly = c.scope === 'hosts'
+            const isLocal = hostOnly && serverId != null && c.serverIds.includes(serverId)
+            const hostLabel = hostOnly
+              ? c.serverIds.length === 0
+                ? '未关联主机'
+                : isLocal
+                  ? '本机'
+                  : c.serverIds
+                      .map((id) => serverName(id))
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .join('、') || `${c.serverIds.length} 台主机`
+              : ''
+            return (
+              <div
+                key={c.id}
+                className={`group rounded-xl border bg-panel-2/70 p-2.5 transition-colors duration-150 hover:border-line-strong hover:bg-panel-2 ${
+                  c.pinned ? 'border-accent/35' : 'border-line'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    {c.pinned ? (
+                      <StarIcon size={14} className="shrink-0 fill-accent text-accent" />
+                    ) : (
+                      <CommandIcon size={14} className="shrink-0 text-accent" />
+                    )}
+                    <span className="truncate text-[13px] font-medium text-ink">{c.name}</span>
+                    {hostOnly && (
+                      <span
+                        className={`chip shrink-0 px-1.5 py-0 text-[10px] ${
+                          isLocal ? 'border-accent/30 text-accent-bright' : 'text-faint'
+                        }`}
+                        title={
+                          c.serverIds.length === 0
+                            ? '未关联任何主机'
+                            : c.serverIds.map((id) => serverName(id) ?? `#${id}`).join('、')
+                        }
+                      >
+                        <ServerIcon size={9} className="shrink-0" />
+                        {hostLabel}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <button
+                      onClick={() => handleRun(c)}
+                      className="mr-0.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg bg-accent-dim text-accent transition-colors duration-150 hover:bg-accent/20"
+                      title="在终端中运行"
+                      aria-label={`运行 ${c.name}`}
+                    >
+                      <PlayIcon size={12} />
+                    </button>
+                    <div className="flex items-center gap-0.5 sm:opacity-0 sm:transition-opacity sm:duration-150 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                      <button
+                        onClick={() => void handleTogglePin(c)}
+                        className={`icon-btn h-6 w-6 ${c.pinned ? 'text-accent' : 'hover:text-accent'}`}
+                        title={c.pinned ? '取消置顶' : '置顶到最前'}
+                        aria-label={c.pinned ? `取消置顶 ${c.name}` : `置顶 ${c.name}`}
+                      >
+                        <StarIcon size={13} />
+                      </button>
+                      <button
+                        onClick={() => {
+                          setEditing(c)
+                          setFormOpen(true)
+                        }}
+                        className="icon-btn h-6 w-6"
+                        title="编辑"
+                        aria-label={`编辑 ${c.name}`}
+                      >
+                        <PencilIcon size={13} />
+                      </button>
+                      <button
+                        onClick={() => void handleRemove(c)}
+                        className="icon-btn h-6 w-6 hover:text-danger"
+                        title="删除"
+                        aria-label={`删除 ${c.name}`}
+                      >
+                        <TrashIcon size={13} />
+                      </button>
+                    </div>
                   </div>
                 </div>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <code className="min-w-0 flex-1 truncate rounded-md border border-line/70 bg-canvas/70 px-2 py-1 font-mono text-[12px] text-accent-bright/90">
+                    {c.command}
+                  </code>
+                  {c.category && (
+                    <span className="chip shrink-0 py-0 text-faint">{c.category}</span>
+                  )}
+                </div>
               </div>
-              <div className="mt-1.5 flex items-center gap-2">
-                <code className="min-w-0 flex-1 truncate rounded-md border border-line/70 bg-canvas/70 px-2 py-1 font-mono text-[12px] text-accent-bright/90">
-                  {c.command}
-                </code>
-                {c.category && (
-                  <span className="chip shrink-0 py-0 text-faint">{c.category}</span>
-                )}
-              </div>
-            </div>
-          ))
+            )
+          })
         )}
       </div>
 
-      <CommandFormModal
+      <CommandForm
         open={formOpen}
         editing={editing}
         onClose={() => {
           setFormOpen(false)
           setEditing(null)
         }}
-        onSubmit={(data) => {
-          if (editing) update(editing.id, data)
-          else add(data)
+        onSubmit={async (data) => {
+          if (editing) await update(editing.id, data)
+          else await add(data)
           setFormOpen(false)
           setEditing(null)
+          showToast(editing ? '已保存修改' : '已添加命令')
         }}
       />
+      <Toast toast={toast} />
     </div>
-  )
-}
-
-function CommandFormModal({
-  open,
-  editing,
-  onClose,
-  onSubmit,
-}: {
-  open: boolean
-  editing: CommandItem | null
-  onClose: () => void
-  onSubmit: (data: { name: string; command: string; category?: string }) => void
-}) {
-  const [name, setName] = useState('')
-  const [command, setCommand] = useState('')
-  const [category, setCategory] = useState('')
-  const [error, setError] = useState('')
-  // AI 生成命令
-  const [aiBusy, setAiBusy] = useState(false)
-  const [aiError, setAiError] = useState('')
-
-  useEffect(() => {
-    if (open) {
-      setName(editing?.name ?? '')
-      setCommand(editing?.command ?? '')
-      setCategory(editing?.category ?? '')
-      setError('')
-      setAiError('')
-    }
-  }, [open, editing])
-
-  /** 用「名称」框里输入的自然语言，让 AI 生成命令并填入命令框。
-   *  注意：只在鼠标点击 ✨ 按钮时触发；名称输入框内按回车不会触发 AI。 */
-  async function generateByAI() {
-    setAiError('')
-    const prompt = name.trim()
-    if (!prompt) {
-      setAiError('请先填写命令名称，再点击右侧 AI 图标生成命令')
-      return
-    }
-    setAiBusy(true)
-    try {
-      const res = await api.aiCommand(prompt)
-      const cmd = extractCommand(res.result)
-      if (cmd) {
-        setCommand(cmd)
-        setAiError('')
-      } else {
-        setAiError('AI 未能生成有效命令，请换个说法再试')
-      }
-    } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'AI 调用失败')
-    } finally {
-      setAiBusy(false)
-    }
-  }
-
-  function submit() {
-    if (!name.trim()) {
-      setError('请填写命令名称')
-      return
-    }
-    if (!command.trim()) {
-      setError('请填写命令内容')
-      return
-    }
-    onSubmit({ name: name.trim(), command: command.trim(), category: category.trim() || undefined })
-  }
-
-  return (
-    <Modal
-      open={open}
-      title={editing ? '编辑常用命令' : '添加常用命令'}
-      description="保存后点击运行，即可在终端中快速执行"
-      onClose={onClose}
-    >
-      <div className="space-y-3">
-        <label className="block">
-          <span className="label">名称 *</span>
-          <div className="relative">
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="input pr-11"
-              placeholder="例如：查看磁盘占用，或描述你想做什么"
-              autoFocus
-            />
-            <button
-              type="button"
-              onClick={generateByAI}
-              disabled={aiBusy || !name.trim()}
-              className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-accent transition-colors duration-150 hover:bg-accent/15 disabled:cursor-not-allowed disabled:opacity-40"
-              title={name.trim() ? '根据名称自动生成命令' : '先填写名称，再点这里生成命令'}
-              aria-label="AI 根据名称生成命令"
-            >
-              {aiBusy ? (
-                <LoaderIcon size={14} className="animate-spin" />
-              ) : (
-                <SparklesIcon size={14} />
-              )}
-            </button>
-          </div>
-          <span className="mt-1 block text-[11px] text-faint">
-            输入名称后点击右侧 ✨ 图标，AI 会把命令自动填入下方命令框（回车不会触发 AI）
-          </span>
-        </label>
-
-        {aiError && (
-          <div className="break-all rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[11px] text-warn">
-            {aiError}
-          </div>
-        )}
-
-        <label className="block">
-          <span className="label">命令 *</span>
-          <textarea
-            value={command}
-            onChange={(e) => setCommand(e.target.value)}
-            rows={3}
-            className="input resize-none font-mono text-base sm:text-[13px]"
-            placeholder="例如：df -h"
-          />
-        </label>
-        <label className="block">
-          <span className="label">分类（可选）</span>
-          <input
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="input"
-            placeholder="例如：系统 / 网络 / 日志"
-          />
-        </label>
-        {error && (
-          <div className="rounded-lg border border-danger/25 bg-danger-dim px-3 py-2 text-xs text-danger">
-            {error}
-          </div>
-        )}
-        <div className="flex justify-end gap-2 pt-1">
-          <button className="btn-ghost" onClick={onClose} title="取消，不保存">
-            取消
-          </button>
-          <button className="btn-primary" onClick={submit} title="保存常用命令">
-            {editing ? '保存修改' : '添加'}
-          </button>
-        </div>
-      </div>
-    </Modal>
   )
 }

@@ -102,7 +102,7 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
                 className="mt-0.5 flex cursor-pointer items-center gap-1.5 text-left transition-colors duration-150 hover:text-soft"
                 title={hasUpdate ? `发现新版本 v${versionInfo?.latest}，点击查看` : '查看版本信息'}
               >
-                <span>Mook v{APP_VERSION}</span>
+                <span>Mook v{versionInfo?.current ?? APP_VERSION}</span>
                 {hasUpdate && (
                   <span
                     className="h-1.5 w-1.5 shrink-0 rounded-full bg-danger"

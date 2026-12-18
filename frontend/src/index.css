@@ -38,6 +38,11 @@ body,
   margin: 0;
 }
 
+/* 移动端软键盘弹出时由 App 写入可视视口高度，保证终端与工具栏不被键盘遮挡 */
+#root {
+  height: var(--app-height, 100%);
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;

@@ -18,11 +18,14 @@ export default function AboutTab() {
   const info = useVersion((s) => s.info)
   const loading = useVersion((s) => s.loading)
   const check = useVersion((s) => s.check)
+  const autoCheck = useVersion((s) => s.autoCheck)
+  const setAutoCheck = useVersion((s) => s.setAutoCheck)
   const hasUpdate = Boolean(info?.has_update && info?.latest)
+  const current = info?.current ?? APP_VERSION
 
   useEffect(() => {
-    if (!info && !loading) void check()
-  }, [info, loading, check])
+    if (!info && !loading && autoCheck) void check()
+  }, [info, loading, check, autoCheck])
 
   return (
     <div className="space-y-5">
@@ -52,7 +55,7 @@ export default function AboutTab() {
               className="flex items-center gap-1.5 rounded-lg border border-line bg-canvas/40 px-2.5 py-1.5 text-[12px] text-soft transition-colors duration-150 hover:border-line-strong hover:text-ink"
             >
               <GithubIcon size={15} />
-              v{APP_VERSION}
+              v{current}
             </a>
             {hasUpdate ? (
               <a
@@ -67,7 +70,7 @@ export default function AboutTab() {
             ) : info?.error ? (
               <button
                 type="button"
-                onClick={() => void check()}
+                onClick={() => void check(true)}
                 className="cursor-pointer text-[11px] text-faint underline-offset-2 transition-colors duration-150 hover:text-soft hover:underline"
                 title={info.error}
               >
@@ -80,13 +83,37 @@ export default function AboutTab() {
             ) : (
               <button
                 type="button"
-                onClick={() => void check()}
+                onClick={() => void check(true)}
                 className="cursor-pointer text-[11px] text-faint transition-colors duration-150 hover:text-soft"
               >
                 检查更新
               </button>
             )}
           </div>
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-line/70 pt-4">
+          <div className="min-w-0">
+            <div className="text-[13px] font-medium text-ink">自动检查更新</div>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-soft">
+              启动及每 6 小时检查一次 GitHub 最新版本；关闭后不再自动请求，仍可手动检查
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoCheck}
+            aria-label="自动检查更新"
+            onClick={() => setAutoCheck(!autoCheck)}
+            className={`relative h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${
+              autoCheck ? 'bg-accent' : 'border border-line-strong bg-raise'
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 h-4 w-4 rounded-full bg-panel shadow transition-transform duration-150 ${
+                autoCheck ? 'translate-x-[18px]' : 'translate-x-0.5'
+              }`}
+            />
+          </button>
         </div>
       </SettingsCard>
 

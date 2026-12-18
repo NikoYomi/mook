@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Terminal } from 'xterm'
 import { FitAddon } from 'xterm-addon-fit'
 import { withBase } from '../api/base'
-import { AlertIcon, CheckIcon, CopyIcon, LayersIcon, RefreshIcon } from '../components/icons'
+import { AlertIcon, BracesIcon, CheckIcon, CopyIcon, LayersIcon, RefreshIcon } from '../components/icons'
 import { useI18n } from '../utils/i18n'
 import { copyText } from '../utils/clipboard'
 import { useSettings } from '../store/settings'
@@ -55,6 +55,29 @@ export default function TerminalTab({
   const [selBox, setSelBox] = useState<{ top: number; left: number } | null>(null)
   const [copied, setCopied] = useState(false)
   const [hint, setHint] = useState('')
+  // 移动端触控快捷键栏
+  const [touch] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768),
+  )
+  const [kbOpen, setKbOpen] = useState(false)
+  const [stickyCtrl, setStickyCtrl] = useState(false)
+  const [stickyAlt, setStickyAlt] = useState(false)
+  const sendRawRef = useRef<((data: string) => boolean) | null>(null)
+  const stickyCtrlRef = useRef(false)
+  const stickyAltRef = useRef(false)
+  const clearStickyRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    stickyCtrlRef.current = stickyCtrl
+  }, [stickyCtrl])
+  useEffect(() => {
+    stickyAltRef.current = stickyAlt
+  }, [stickyAlt])
+  clearStickyRef.current = () => {
+    setStickyCtrl(false)
+    setStickyAlt(false)
+  }
 
   const termBg = useSettings((s) => s.termBg)
   const termBgImage = useSettings((s) => s.termBgImage)
@@ -257,6 +280,15 @@ export default function TerminalTab({
     }
     registerExec?.(tabKey, exec)
 
+    // 触控快捷键栏：直接向会话发送原始字节
+    const sendRaw = (data: string): boolean => {
+      if (ws.readyState !== WebSocket.OPEN) return false
+      for (const c of data) if (isPrintable(c)) echoTarget += c
+      send({ type: 'input', data })
+      return true
+    }
+    sendRawRef.current = sendRaw
+
     // —— 剪贴板提示 ——
     let hintTimer = 0
     const flashHint = (msg: string) => {
@@ -391,6 +423,22 @@ export default function TerminalTab({
         pasteFromClipboard()
         return false
       }
+      // 触控快捷键栏的单次 Ctrl / Alt 修饰键：作用于下一次按键（含软键盘输入）
+      const sCtrl = stickyCtrlRef.current
+      const sAlt = stickyAltRef.current
+      if ((sCtrl || sAlt) && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) {
+        let data = e.key
+        if (sCtrl) {
+          const code = e.key.toUpperCase().charCodeAt(0)
+          if (code >= 64 && code <= 95) data = String.fromCharCode(code - 64)
+          else if (e.key === ' ') data = '\x00'
+        }
+        if (sAlt) data = '\x1b' + data
+        e.preventDefault()
+        sendRaw(data)
+        clearStickyRef.current()
+        return false
+      }
       return true
     })
 
@@ -413,6 +461,7 @@ export default function TerminalTab({
       window.clearTimeout(hintTimer)
       setSelBox(null)
       unregisterExec?.(tabKey)
+      sendRawRef.current = null
       intentionalClose = true
       ws.close()
       term.dispose()
@@ -444,6 +493,32 @@ export default function TerminalTab({
   const flexreset =
     'flex shrink-0 cursor-pointer items-center justify-center rounded-md bg-canvas/40 text-faint transition-colors duration-150 hover:bg-raise hover:text-ink'
 
+  const kbBtn =
+    'flex h-8 min-w-8 shrink-0 cursor-pointer touch-none select-none items-center justify-center rounded-lg border border-line bg-panel-2 px-2 font-mono text-[12px] text-soft transition-colors active:bg-raise'
+  const kbOn = 'border-accent/50 bg-accent-dim text-accent-bright'
+
+  function sendKey(data: string) {
+    const fn = sendRawRef.current
+    if (!fn || !fn(data)) {
+      setHint('终端尚未就绪，请稍候')
+      window.setTimeout(() => setHint(''), 2000)
+      return
+    }
+    clearStickyRef.current()
+  }
+
+  function pressKey(data: string) {
+    let out = data
+    if ((stickyCtrl || stickyAlt) && data.length === 1) {
+      if (stickyCtrl) {
+        const code = data.toUpperCase().charCodeAt(0)
+        if (code >= 64 && code <= 95) out = String.fromCharCode(code - 64)
+      }
+      if (stickyAlt) out = '\x1b' + out
+    }
+    sendKey(out)
+  }
+
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-line bg-panel/90 px-3">
@@ -472,6 +547,17 @@ export default function TerminalTab({
           >
             <LayersIcon size={13} />
           </button>
+          {touch && (
+            <button
+              onClick={() => setKbOpen((v) => !v)}
+              className={`${flexreset} gap-1 px-2 text-[11px] ${kbOpen ? 'bg-raise text-accent' : ''}`}
+              title={kbOpen ? '收起触控快捷键' : '展开触控快捷键'}
+              aria-label={kbOpen ? '收起触控快捷键' : '展开触控快捷键'}
+            >
+              <BracesIcon size={13} />
+              快捷键
+            </button>
+          )}
           {status === 'closed' && (
             <button
               onClick={() => setRetry((r) => r + 1)}
@@ -487,6 +573,60 @@ export default function TerminalTab({
         <div className="flex items-center gap-1.5 border-b border-danger/20 bg-danger-dim px-3 py-1.5 text-[11px] text-danger">
           <AlertIcon size={12} className="shrink-0 text-danger" />
           <span className="truncate">{error}</span>
+        </div>
+      )}
+      {touch && kbOpen && (
+        <div className="shrink-0 space-y-1 border-b border-line bg-panel/95 px-2 py-1.5">
+          <div className="flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              onClick={() => termRef.current?.focus()}
+              className={kbBtn}
+              title="唤起软键盘"
+              aria-label="唤起软键盘"
+            >
+              键盘
+            </button>
+            <button
+              type="button"
+              onClick={() => setStickyCtrl((v) => !v)}
+              aria-pressed={stickyCtrl}
+              className={`${kbBtn} ${stickyCtrl ? kbOn : ''}`}
+              title="单次 Ctrl 修饰键（作用于下一次按键）"
+            >
+              Ctrl
+            </button>
+            <button
+              type="button"
+              onClick={() => setStickyAlt((v) => !v)}
+              aria-pressed={stickyAlt}
+              className={`${kbBtn} ${stickyAlt ? kbOn : ''}`}
+              title="单次 Alt 修饰键（作用于下一次按键）"
+            >
+              Alt
+            </button>
+            <button type="button" onClick={() => sendKey('\x1b')} className={kbBtn} title="Esc">
+              Esc
+            </button>
+            <button type="button" onClick={() => sendKey('\t')} className={kbBtn} title="Tab">
+              Tab
+            </button>
+            <button type="button" onClick={() => sendKey('\x1b[A')} className={kbBtn} title="上方向键" aria-label="上方向键">↑</button>
+            <button type="button" onClick={() => sendKey('\x1b[B')} className={kbBtn} title="下方向键" aria-label="下方向键">↓</button>
+            <button type="button" onClick={() => sendKey('\x1b[D')} className={kbBtn} title="左方向键" aria-label="左方向键">←</button>
+            <button type="button" onClick={() => sendKey('\x1b[C')} className={kbBtn} title="右方向键" aria-label="右方向键">→</button>
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <button type="button" onClick={() => sendKey('\x03')} className={kbBtn} title="Ctrl+C 中断">^C</button>
+            <button type="button" onClick={() => sendKey('\x04')} className={kbBtn} title="Ctrl+D 退出">^D</button>
+            <button type="button" onClick={() => sendKey('\x0c')} className={kbBtn} title="Ctrl+L 清屏">^L</button>
+            <button type="button" onClick={() => sendKey('\x1a')} className={kbBtn} title="Ctrl+Z 挂起">^Z</button>
+            {['|', '~', '/', '-', '_'].map((k) => (
+              <button key={k} type="button" onClick={() => pressKey(k)} className={kbBtn} title={`输入 ${k}`}>
+                {k}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       {/* 左右留白，避免终端输出贴边 */}

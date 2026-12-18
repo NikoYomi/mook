@@ -131,6 +131,8 @@ export default function DataTab({ showToast }: Props) {
           command: x.command as string,
           category: typeof x.category === 'string' ? (x.category as string) : undefined,
           createdAt: typeof x.createdAt === 'number' ? (x.createdAt as number) : Date.now(),
+          scope: x.scope === 'hosts' ? ('hosts' as const) : ('all' as const),
+          serverIds: Array.isArray(x.server_ids) ? (x.server_ids as number[]) : [],
         }))
       replaceCommands(cmds)
     }
