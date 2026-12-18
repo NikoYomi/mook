@@ -154,6 +154,8 @@ func (s *Server) handleRestoreBackup(w http.ResponseWriter, r *http.Request) {
 		if err := tx.ClearServers(ctx); err != nil {
 			return fail(http.StatusInternalServerError, "清空服务器失败")
 		}
+		// old server id -> new server id (used to remap per-host commands)
+		idMap := map[int64]int64{}
 		for _, srv := range in.Servers {
 			if srv == nil || srv.Name == "" || srv.Host == "" {
 				continue
@@ -172,8 +174,13 @@ func (s *Server) handleRestoreBackup(w http.ResponseWriter, r *http.Request) {
 				}
 				srv.PrivateKeyEnc = enc
 			}
-			if _, err := tx.CreateServer(ctx, srv); err != nil {
+			oldID := srv.ID
+			created, err := tx.CreateServer(ctx, srv)
+			if err != nil {
 				return fail(http.StatusInternalServerError, "还原服务器失败："+err.Error())
+			}
+			if oldID > 0 && created != nil {
+				idMap[oldID] = created.ID
 			}
 			restored++
 		}
@@ -187,7 +194,23 @@ func (s *Server) handleRestoreBackup(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if in.CommonCommands != nil {
-			if err := tx.ReplaceCommonCommands(ctx, in.CommonCommands); err != nil {
+			cmds := make([]store.CommonCommand, 0, len(in.CommonCommands))
+			for _, c := range in.CommonCommands {
+				if c.Scope == "hosts" || c.HostOnly {
+					mapped := make([]int64, 0, len(c.ServerIDs))
+					for _, old := range c.ServerIDs {
+						if nid, ok := idMap[old]; ok {
+							mapped = append(mapped, nid)
+						}
+					}
+					c.ServerIDs = mapped
+				} else {
+					c.Scope = "all"
+					c.ServerIDs = nil
+				}
+				cmds = append(cmds, c)
+			}
+			if err := tx.ReplaceCommonCommands(ctx, cmds); err != nil {
 				return fail(http.StatusInternalServerError, "还原常用命令失败")
 			}
 		}

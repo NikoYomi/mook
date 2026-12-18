@@ -75,15 +75,20 @@ func (s *Store) UpdateLastConnected(ctx context.Context, id int64) error {
 
 // DeleteServer deletes a server.
 func (s *Store) DeleteServer(ctx context.Context, id int64) error {
-	res, err := s.q.ExecContext(ctx, `DELETE FROM servers WHERE id = ?`, id)
-	if err != nil {
-		return err
-	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return s.WithTx(ctx, func(tx *Store) error {
+		if _, err := tx.q.ExecContext(ctx, `DELETE FROM common_command_servers WHERE server_id = ?`, id); err != nil {
+			return err
+		}
+		res, err := tx.q.ExecContext(ctx, `DELETE FROM servers WHERE id = ?`, id)
+		if err != nil {
+			return err
+		}
+		n, _ := res.RowsAffected()
+		if n == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 // ReorderServers sets sort_order = index for the given ids.
@@ -100,6 +105,9 @@ func (s *Store) ReorderServers(ctx context.Context, ids []int64) error {
 
 // ClearServers deletes all servers (used by backup restore).
 func (s *Store) ClearServers(ctx context.Context) error {
+	if _, err := s.q.ExecContext(ctx, `DELETE FROM common_command_servers`); err != nil {
+		return err
+	}
 	_, err := s.q.ExecContext(ctx, `DELETE FROM servers`)
 	return err
 }

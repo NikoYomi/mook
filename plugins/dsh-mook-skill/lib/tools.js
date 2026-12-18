@@ -347,21 +347,26 @@ export function buildTools(resolveConnection) {
       group: 'read',
       definition: defineTextTool({
         name: 'mook_list_commands',
-        description: '列出 Mook 中保存的所有常用命令（含 id、名称、命令内容、分类、使用次数、是否置顶）。',
-        parameters: {},
-        execute: async (_args, signal) => format(await api(signal, '/api/agent/commands')),
+        description: '列出 Mook 中保存的常用命令（含 id、名称、命令内容、分类、使用次数、是否置顶、适用范围 scope 与 server_ids）。可按 server_id 过滤为某台服务器可用的命令。',
+        parameters: {
+          server_id: intProp('只返回该服务器可用的命令（通用 + 分配给它的）'),
+        },
+        execute: async (args, signal) =>
+          format(await api(signal, '/api/agent/commands' + (args.server_id ? `?server_id=${args.server_id}` : ''))),
       }),
     },
     {
       group: 'write',
       definition: defineTextTool({
         name: 'mook_save_command',
-        description: '新增一条常用命令，保存到 Mook 供用户在网页终端里一键使用。需要 commands:write 权限。',
+        description: '新增一条常用命令，保存到 Mook 供用户在网页终端里一键使用。需要 commands:write 权限。scope=all 表示所有主机通用（默认），scope=hosts 表示仅 server_ids 指定的主机可见。',
         parameters: {
           name: nonEmptyString('命令的显示名称，如「查看磁盘占用」'),
           command: nonEmptyString('实际执行的命令内容'),
           category: stringProp('分类，便于分组'),
           pinned: boolProp('是否置顶'),
+          scope: { type: 'string', enum: ['all', 'hosts'], description: '适用范围：all 通用（默认），hosts 指定主机' },
+          server_ids: { type: 'array', items: { type: 'integer' }, description: '当 scope=hosts 时生效的主机 id 列表' },
         },
         required: ['name', 'command'],
         execute: async (args, signal) =>
@@ -373,6 +378,8 @@ export function buildTools(resolveConnection) {
                 command: args.command,
                 category: args.category ?? '',
                 pinned: args.pinned ?? false,
+                scope: args.scope ?? 'all',
+                server_ids: args.server_ids ?? [],
               },
             }),
           ),
@@ -382,23 +389,27 @@ export function buildTools(resolveConnection) {
       group: 'write',
       definition: defineTextTool({
         name: 'mook_update_command',
-        description: '修改一条已保存的常用命令。只传要改的字段即可（name / command / category 传空字符串表示保持原值）。需要 commands:write 权限。',
+        description: '修改一条已保存的常用命令。只传要改的字段即可（name / command / category 传空字符串表示保持原值，pinned 不传保持原值）。scope=all 设为通用，scope=hosts 配合 server_ids 指定主机；不传 scope 保持原适用范围。需要 commands:write 权限。',
         parameters: {
           command_id: nonEmptyString('命令 id，来自 mook_list_commands'),
           name: stringProp('新的名称'),
           command: stringProp('新的命令内容'),
           category: stringProp('新的分类'),
           pinned: boolProp('是否置顶'),
+          scope: { type: 'string', enum: ['all', 'hosts'], description: '新的适用范围（不传保持原值）' },
+          server_ids: { type: 'array', items: { type: 'integer' }, description: '当 scope=hosts 或当前为指定主机范围时，设置关联主机' },
         },
         required: ['command_id'],
         execute: async (args, signal) => {
-          // 仅显式传入 pinned 时才发送，省略时后端保持原值（v0.5.0 修复）
+          // 仅显式传入的字段才发送，省略时后端保持原值（v0.5.0 修复）
           const body = {
             name: args.name ?? '',
             command: args.command ?? '',
             category: args.category ?? '',
           }
           if (args.pinned !== undefined) body.pinned = args.pinned
+          if (args.scope !== undefined) body.scope = args.scope
+          if (args.server_ids !== undefined) body.server_ids = args.server_ids
           return format(
             await api(signal, `/api/agent/commands/${encodeURIComponent(args.command_id)}`, {
               method: 'PUT',

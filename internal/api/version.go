@@ -77,7 +77,8 @@ func (s *Server) handleVersionCheck(w http.ResponseWriter, r *http.Request) {
 	s.versionMu.Lock()
 	defer s.versionMu.Unlock()
 	now := time.Now()
-	if s.versionCache != nil {
+	force := r.URL.Query().Get("force") == "1"
+	if !force && s.versionCache != nil {
 		ttl := versionCacheTTL
 		if s.versionCache.Error != "" {
 			ttl = versionErrorCacheTTL

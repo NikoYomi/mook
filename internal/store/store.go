@@ -117,6 +117,7 @@ var migrations = []migration{
 	{version: 4, apply: migrateV4},
 	{version: 5, apply: migrateV5},
 	{version: 6, apply: migrateV6},
+	{version: 7, apply: migrateV7},
 }
 
 // migrateV1 creates the original v0.4.6 tables and incremental columns.
@@ -254,6 +255,22 @@ func migrateV6(tx *sql.Tx) error {
 		return err
 	}
 	_, err := tx.Exec(`CREATE INDEX IF NOT EXISTS idx_ai_history_created ON ai_history(created_at)`)
+	return err
+}
+
+// migrateV7 adds per-host command scope (universal vs. assigned hosts).
+func migrateV7(tx *sql.Tx) error {
+	if err := ensureColumn(tx, "common_commands", "host_only", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS common_command_servers (
+		command_id TEXT NOT NULL,
+		server_id INTEGER NOT NULL,
+		PRIMARY KEY (command_id, server_id)
+	)`); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`CREATE INDEX IF NOT EXISTS idx_command_servers_server ON common_command_servers(server_id)`)
 	return err
 }
 

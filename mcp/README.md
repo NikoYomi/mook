@@ -18,9 +18,9 @@
 | `list_files` | 列出远程目录 | servers:exec |
 | `read_file` | 读取远程文件（上限 1 MiB） | servers:exec |
 | `write_file` | 写入远程文件 | servers:exec |
-| `list_commands` | 列出常用命令 | commands:read |
-| `save_command` | 新增常用命令 | commands:write |
-| `update_command` | 修改常用命令 | commands:write |
+| `list_commands` | 列出常用命令（可按 `server_id` 过滤） | commands:read |
+| `save_command` | 新增常用命令（支持 `scope` / `server_ids`） | commands:write |
+| `update_command` | 修改常用命令（支持 `scope` / `server_ids`） | commands:write |
 | `delete_command` | 删除常用命令 | commands:write |
 | `mark_command_used` | 命令使用计数 +1 | commands:read |
 

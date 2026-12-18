@@ -114,7 +114,7 @@ function handler(fn) {
 
 const server = new McpServer({
   name: 'mook',
-  version: '0.5.0',
+  version: '0.5.1',
 })
 
 // ---------------------------------------------------------------------------
@@ -275,19 +275,25 @@ server.tool(
 
 server.tool(
   'list_commands',
-  '列出 Mook 中保存的所有常用命令（含 id、名称、命令内容、分类、使用次数、是否置顶）。',
-  {},
-  handler(async () => call('/api/agent/commands')),
+  '列出 Mook 中保存的常用命令（含 id、名称、命令内容、分类、使用次数、是否置顶、适用范围 scope 与 server_ids）。可按 server_id 过滤为某台服务器可用的命令。',
+  {
+    server_id: z.number().int().positive().optional().describe('只返回该服务器可用的命令（通用 + 分配给它的）'),
+  },
+  handler(async ({ server_id }) =>
+    call('/api/agent/commands' + (server_id ? `?server_id=${server_id}` : '')),
+  ),
 )
 
 server.tool(
   'save_command',
-  '新增一条常用命令，保存到 Mook 供用户在网页终端里一键使用。需要 commands:write 权限。',
+  '新增一条常用命令，保存到 Mook 供用户在网页终端里一键使用。需要 commands:write 权限。scope=all 表示所有主机通用（默认），scope=hosts 表示仅 server_ids 指定的主机可见。',
   {
     name: z.string().min(1).describe('命令的显示名称，如「查看磁盘占用」'),
     command: z.string().min(1).describe('实际执行的命令内容'),
     category: z.string().optional().describe('分类，便于分组'),
     pinned: z.boolean().optional().describe('是否置顶'),
+    scope: z.enum(['all', 'hosts']).optional().describe('适用范围：all 通用（默认），hosts 指定主机'),
+    server_ids: z.array(z.number().int().positive()).optional().describe('当 scope=hosts 时生效的主机 id 列表'),
   },
   handler(async (args) =>
     call('/api/agent/commands', {
@@ -297,6 +303,8 @@ server.tool(
         command: args.command,
         category: args.category ?? '',
         pinned: args.pinned ?? false,
+        scope: args.scope ?? 'all',
+        server_ids: args.server_ids ?? [],
       },
     }),
   ),
@@ -304,25 +312,30 @@ server.tool(
 
 server.tool(
   'update_command',
-  '修改一条已保存的常用命令。只传要改的字段即可（name / command / category 传空字符串表示保持原值）。需要 commands:write 权限。',
+  '修改一条已保存的常用命令。只传要改的字段即可（name / command / category 传空字符串表示保持原值，pinned 不传保持原值）。scope=all 设为通用，scope=hosts 配合 server_ids 指定主机；不传 scope 保持原适用范围。需要 commands:write 权限。',
   {
     command_id: z.string().min(1).describe('命令 id，来自 list_commands'),
     name: z.string().optional().describe('新的名称'),
     command: z.string().optional().describe('新的命令内容'),
     category: z.string().optional().describe('新的分类'),
-    pinned: z.boolean().optional().describe('是否置顶'),
+    pinned: z.boolean().optional().describe('是否置顶（不传保持原值）'),
+    scope: z.enum(['all', 'hosts']).optional().describe('新的适用范围（不传保持原值）'),
+    server_ids: z.array(z.number().int().positive()).optional().describe('当 scope=hosts 或当前为指定主机范围时，设置关联主机'),
   },
-  handler(async ({ command_id, name, command, category, pinned }) =>
-    call(`/api/agent/commands/${encodeURIComponent(command_id)}`, {
+  handler(async ({ command_id, name, command, category, pinned, scope, server_ids }) => {
+    const body = {
+      name: name ?? '',
+      command: command ?? '',
+      category: category ?? '',
+    }
+    if (pinned !== undefined) body.pinned = pinned
+    if (scope !== undefined) body.scope = scope
+    if (server_ids !== undefined) body.server_ids = server_ids
+    return call(`/api/agent/commands/${encodeURIComponent(command_id)}`, {
       method: 'PUT',
-      body: {
-        name: name ?? '',
-        command: command ?? '',
-        category: category ?? '',
-        pinned: pinned ?? false,
-      },
-    }),
-  ),
+      body,
+    })
+  }),
 )
 
 server.tool(

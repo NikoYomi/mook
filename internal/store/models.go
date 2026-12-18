@@ -46,15 +46,19 @@ type ServerAPI struct {
 	SortOrder       int       `json:"sort_order"`
 }
 
-// CommonCommand is a saved command snippet.
+// CommonCommand is a saved command snippet. Scope is "all" (universal) or
+// "hosts" (only ServerIDs; empty ServerIDs means unassigned).
 type CommonCommand struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Command    string `json:"command"`
-	Category   string `json:"category,omitempty"`
-	SortOrder  int    `json:"sort_order"`
-	UsageCount int    `json:"usage_count"`
-	Pinned     bool   `json:"pinned"`
+	ID         string  `json:"id"`
+	Name       string  `json:"name"`
+	Command    string  `json:"command"`
+	Category   string  `json:"category,omitempty"`
+	SortOrder  int     `json:"sort_order"`
+	UsageCount int     `json:"usage_count"`
+	Pinned     bool    `json:"pinned"`
+	Scope      string  `json:"scope"`
+	ServerIDs  []int64 `json:"server_ids"`
+	HostOnly   bool    `json:"-"`
 }
 
 // APIKey is an external agent access key. Only the SHA-256 hash is stored.

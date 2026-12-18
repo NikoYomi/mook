@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -473,9 +474,23 @@ func (s *Server) handleAgentWriteFile(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// GET /api/agent/commands
+// GET /api/agent/commands?server_id=
 func (s *Server) handleAgentListCommands(w http.ResponseWriter, r *http.Request) {
-	items, err := s.st.ListCommonCommands(r.Context())
+	var (
+		items []store.CommonCommand
+		err   error
+	)
+	if raw := strings.TrimSpace(r.URL.Query().Get("server_id")); raw != "" {
+		sid, perr := strconv.ParseInt(raw, 10, 64)
+		if perr != nil || sid <= 0 {
+			logAgent(r, http.StatusBadRequest)
+			writeErr(w, http.StatusBadRequest, "无效的服务器 ID")
+			return
+		}
+		items, err = s.st.ListCommonCommandsForServer(r.Context(), sid)
+	} else {
+		items, err = s.st.ListCommonCommands(r.Context())
+	}
 	if err != nil {
 		logAgent(r, http.StatusInternalServerError)
 		writeErr(w, http.StatusInternalServerError, "读取常用命令失败")
@@ -491,21 +506,34 @@ func (s *Server) handleAgentListCommands(w http.ResponseWriter, r *http.Request)
 // POST /api/agent/commands
 func (s *Server) handleAgentCreateCommand(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Name     string `json:"name"`
-		Command  string `json:"command"`
-		Category string `json:"category"`
-		Pinned   bool   `json:"pinned"`
+		Name      string  `json:"name"`
+		Command   string  `json:"command"`
+		Category  string  `json:"category"`
+		Pinned    bool    `json:"pinned"`
+		Scope     string  `json:"scope"`
+		ServerIDs []int64 `json:"server_ids"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		logAgent(r, http.StatusBadRequest)
 		writeErr(w, http.StatusBadRequest, "请求格式错误")
 		return
 	}
+	scope, ok := parseScope(in.Scope)
+	if !ok {
+		logAgent(r, http.StatusBadRequest)
+		writeErr(w, http.StatusBadRequest, "无效的适用范围")
+		return
+	}
+	if scope == "" {
+		scope = "all"
+	}
 	c := &store.CommonCommand{
-		Name:     strings.TrimSpace(in.Name),
-		Command:  strings.TrimSpace(in.Command),
-		Category: strings.TrimSpace(in.Category),
-		Pinned:   in.Pinned,
+		Name:      strings.TrimSpace(in.Name),
+		Command:   strings.TrimSpace(in.Command),
+		Category:  strings.TrimSpace(in.Category),
+		Pinned:    in.Pinned,
+		Scope:     scope,
+		ServerIDs: in.ServerIDs,
 	}
 	created, err := s.st.AddCommonCommand(r.Context(), c)
 	if err != nil {
@@ -530,18 +558,36 @@ func (s *Server) handleAgentUpdateCommand(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var in struct {
-		Name     string `json:"name"`
-		Command  string `json:"command"`
-		Category string `json:"category"`
-		Pinned   *bool  `json:"pinned"`
+		Name      string  `json:"name"`
+		Command   string  `json:"command"`
+		Category  string  `json:"category"`
+		Pinned    *bool   `json:"pinned"`
+		Scope     string  `json:"scope"`
+		ServerIDs []int64 `json:"server_ids"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		logAgent(r, http.StatusBadRequest)
 		writeErr(w, http.StatusBadRequest, "请求格式错误")
 		return
 	}
+	scope, ok := parseScope(in.Scope)
+	if !ok {
+		logAgent(r, http.StatusBadRequest)
+		writeErr(w, http.StatusBadRequest, "无效的适用范围")
+		return
+	}
+	var scopePtr *string
+	if scope != "" {
+		scopePtr = &scope
+	}
+	var sidsPtr *[]int64
+	if in.ServerIDs != nil {
+		sids := in.ServerIDs
+		sidsPtr = &sids
+	}
 	updated, err := s.st.UpdateCommonCommand(r.Context(), id,
-		strings.TrimSpace(in.Name), strings.TrimSpace(in.Command), strings.TrimSpace(in.Category), in.Pinned)
+		strings.TrimSpace(in.Name), strings.TrimSpace(in.Command), strings.TrimSpace(in.Category),
+		in.Pinned, scopePtr, sidsPtr)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			logAgent(r, http.StatusNotFound)
