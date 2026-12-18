@@ -153,7 +153,7 @@
 | POST | /api/keys/{id}/revoke | 撤销密钥（保留记录，立即失效） |
 | DELETE | /api/keys/{id} | 删除密钥记录 |
 
-创建响应（`plaintext` 只出现这一次）：
+创建响应（`plaintext` 只出现这一次；下方为示例占位值，非真实密钥）：
 
 ```json
 {
