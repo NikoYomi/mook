@@ -26,6 +26,8 @@ const THEME_PREVIEWS: Record<ThemeMode, { bg: string; accent: string; ink: strin
   dark: { bg: '#0c1322', accent: '#22c55e', ink: '#eef2f8' },
   light: { bg: '#ffffff', accent: '#15803d', ink: '#16181d' },
   claude: { bg: '#faf9f5', accent: '#c96442', ink: '#1f1e1d' },
+  chatgpt: { bg: '#ffffff', accent: '#10a37f', ink: '#0d0d0d' },
+  deepseek: { bg: '#f7f9ff', accent: '#4d6bfe', ink: '#14203c' },
   system: {
     bg: 'linear-gradient(90deg,#0c1322 50%,#f4f5f8 50%)',
     accent: '#22c55e',
@@ -212,12 +214,14 @@ export default function GeneralTab({ showToast, onClose }: Props) {
               <span className="text-[13px] font-medium text-ink">{t('theme')}</span>
               <span className="text-[11px] text-faint">选择界面配色</span>
             </div>
-            <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {(
                 [
                   { value: 'dark', label: t('themeDark') },
                   { value: 'light', label: t('themeLight') },
                   { value: 'claude', label: 'Claude' },
+                  { value: 'chatgpt', label: 'ChatGPT' },
+                  { value: 'deepseek', label: 'DeepSeek' },
                   { value: 'system', label: t('themeSystem') },
                 ] as { value: ThemeMode; label: string }[]
               ).map((opt) => {

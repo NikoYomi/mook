@@ -66,6 +66,16 @@ export function formatDateTime(iso: string): string {
   return `${y}年${m}月${day}日 ${hh}:${mm}`
 }
 
+/** 格式化为「YYYY-MM-DD HH:mm:ss」（本地时区），用于审计日志等需要精确时间的场景 */
+export function formatDateTimeSeconds(iso: string): string {
+  if (!iso) return '-'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return '-'
+  if (d.getFullYear() <= 1970) return '-'
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
 /** 把字节数格式化为可读大小，如 1.2 GB */
 export function formatBytes(n: number): string {
   if (!Number.isFinite(n) || n < 0) return '-'

@@ -8,9 +8,11 @@ interface Props {
   onRun?: (command: string) => void
   // 当前激活的终端标签 key：每个标签拥有独立的 AI 对话，切换标签时跟随变化
   ownerKey: number | null
+  // 当前标签对应的服务器名，随对话历史一起保存便于回看
+  serverName?: string
 }
 
-export default function AiPanel({ onRun, ownerKey }: Props) {
+export default function AiPanel({ onRun, ownerKey, serverName }: Props) {
   const key = panelKey(ownerKey)
   const input = useAiPanel((s) => s.byKey[key]?.input ?? '')
   const output = useAiPanel((s) => s.byKey[key]?.output ?? '')
@@ -42,7 +44,7 @@ export default function AiPanel({ onRun, ownerKey }: Props) {
     abortRef.current = controller
     setState(ownerKey, { busy: true })
     try {
-      const res = await api.aiAnalyze(input, controller.signal)
+      const res = await api.aiAnalyze(input, controller.signal, serverName)
       if (controller.signal.aborted) return
       setState(ownerKey, { output: res.result })
     } catch (err) {

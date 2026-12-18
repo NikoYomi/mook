@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../store/auth'
 import { useAi } from '../store/ai'
 import { useCommands } from '../store/commands'
+import { useVersion } from '../store/version'
 import { useI18n } from '../utils/i18n'
 import Servers from '../pages/Servers'
 import type { SettingsTab } from '../pages/Settings'
@@ -11,6 +12,7 @@ import { friendlyModelName } from '../utils/command'
 import { APP_VERSION } from '../version'
 import {
   ChevronDownIcon,
+  HistoryIcon,
   LogOutIcon,
   ServerIcon,
   SettingsIcon,
@@ -23,11 +25,13 @@ import type { IconProps } from './icons'
 // 按需加载重型页面/弹窗：首屏（服务器页）不加载 xterm 与设置代码
 const Terminal = lazy(() => import('../pages/Terminal'))
 const SettingsModal = lazy(() => import('../pages/Settings'))
+const Audit = lazy(() => import('../pages/Audit'))
 
-type View = 'terminal' | 'servers'
+type View = 'terminal' | 'servers' | 'audit'
 
 function viewOf(pathname: string): View {
   if (pathname.startsWith('/terminal')) return 'terminal'
+  if (pathname.startsWith('/audit')) return 'audit'
   return 'servers'
 }
 
@@ -42,6 +46,7 @@ function navItems(t: (k: string) => string): NavItem[] {
   return [
     { key: 'servers', label: t('servers'), to: '/', icon: ServerIcon },
     { key: 'terminal', label: t('terminal'), to: '/terminal', icon: TerminalIcon },
+    { key: 'audit', label: t('audit'), to: '/audit', icon: HistoryIcon },
   ]
 }
 
@@ -80,6 +85,7 @@ export default function Workspace() {
   const logout = useAuth((s) => s.logout)
   const refreshAi = useAi((s) => s.refresh)
   const initCommands = useCommands((s) => s.init)
+  const checkVersion = useVersion((s) => s.check)
   const view = viewOf(pathname)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -99,6 +105,13 @@ export default function Workspace() {
   useEffect(() => {
     initCommands()
   }, [initCommands])
+
+  // 登录后自动检查最新版本，并每 6 小时复查一次
+  useEffect(() => {
+    checkVersion()
+    const timer = window.setInterval(checkVersion, 6 * 60 * 60 * 1000)
+    return () => window.clearInterval(timer)
+  }, [checkVersion])
 
   useEffect(() => {
     function onDocClick(e: MouseEvent) {
@@ -253,6 +266,17 @@ export default function Workspace() {
           </div>
         )}
         {view === 'servers' && <Servers />}
+        {view === 'audit' && (
+          <Suspense
+            fallback={
+              <div className="flex h-full items-center justify-center text-xs text-faint">
+                正在加载审计日志…
+              </div>
+            }
+          >
+            <Audit />
+          </Suspense>
+        )}
       </main>
 
       {settingsOpen && (

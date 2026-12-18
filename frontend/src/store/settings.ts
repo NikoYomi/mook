@@ -2,7 +2,8 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { TermBgId } from '../terminal/backgrounds'
 
-export type ThemeMode = 'dark' | 'light' | 'claude' | 'system'
+export type ThemeMode = 'dark' | 'light' | 'claude' | 'chatgpt' | 'deepseek' | 'system'
+export type ResolvedTheme = 'dark' | 'light' | 'claude' | 'chatgpt' | 'deepseek'
 
 interface SettingsState {
   theme: ThemeMode
@@ -15,6 +16,9 @@ interface SettingsState {
   setTermBgImage: (image: string) => void
   resetTermBg: () => void
 }
+
+// 已下线的终端背景 id：旧版本 localStorage 中保存过这些值的迁移回经典深色
+const REMOVED_BG_IDS = new Set(['grid', 'gradient', 'matrix', 'waves'])
 
 export const useSettings = create<SettingsState>()(
   persist(
@@ -30,11 +34,21 @@ export const useSettings = create<SettingsState>()(
         set({ termBgImage: image, termBg: image ? 'image' : 'classic' }),
       resetTermBg: () => set({ termBg: 'classic', termBgImage: '' }),
     }),
-    { name: 'mook.settings', version: 1 },
+    {
+      name: 'mook.settings',
+      version: 2,
+      migrate: (persisted, version) => {
+        const state = { ...((persisted ?? {}) as Partial<SettingsState>) }
+        if (version < 2 && typeof state.termBg === 'string' && REMOVED_BG_IDS.has(state.termBg)) {
+          state.termBg = 'classic'
+        }
+        return state as SettingsState
+      },
+    },
   ),
 )
 
-export function resolveTheme(theme: ThemeMode): 'dark' | 'light' | 'claude' {
+export function resolveTheme(theme: ThemeMode): ResolvedTheme {
   if (theme === 'system') {
     return typeof window !== 'undefined' &&
       window.matchMedia('(prefers-color-scheme: light)').matches
@@ -44,10 +58,12 @@ export function resolveTheme(theme: ThemeMode): 'dark' | 'light' | 'claude' {
   return theme
 }
 
-const THEME_COLORS: Record<'dark' | 'light' | 'claude', string> = {
+const THEME_COLORS: Record<ResolvedTheme, string> = {
   dark: '#05080f',
   light: '#f4f5f8',
   claude: '#faf9f5',
+  chatgpt: '#ffffff',
+  deepseek: '#f7f9ff',
 }
 
 export function applyTheme(theme: ThemeMode) {

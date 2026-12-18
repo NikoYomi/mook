@@ -1,6 +1,15 @@
-// 终端背景预设：经典深色 + 三款 CSS 纹理（无图片素材，纯 CSS 实现，任何环境下均可渲染）
+// 终端背景预设：经典深色 + 三款 CSS 纹理 + 四款新背景（纯 CSS 实现，任何环境下均可渲染）
 
-export type TermBgId = 'classic' | 'grid' | 'dots' | 'gradient' | 'matrix' | 'scanlines' | 'stars' | 'waves' | 'image'
+export type TermBgId =
+  | 'classic'
+  | 'dots'
+  | 'scanlines'
+  | 'stars'
+  | 'deepsea'
+  | 'dusk'
+  | 'neon'
+  | 'carbon'
+  | 'image'
 
 export interface BgPreset {
   id: TermBgId
@@ -14,16 +23,6 @@ export const BACKGROUNDS: Record<string, BgPreset> = {
     name: '经典深色',
     style: { background: '#070d1a' },
   },
-  grid: {
-    id: 'grid',
-    name: '网格',
-    style: {
-      backgroundColor: '#070d1a',
-      backgroundImage:
-        'linear-gradient(rgba(148,163,184,0.18) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.18) 1px, transparent 1px)',
-      backgroundSize: '24px 24px',
-    },
-  },
   dots: {
     id: 'dots',
     name: '圆点',
@@ -31,24 +30,6 @@ export const BACKGROUNDS: Record<string, BgPreset> = {
       backgroundColor: '#070d1a',
       backgroundImage: 'radial-gradient(rgba(148,163,184,0.26) 1.2px, transparent 1.6px)',
       backgroundSize: '18px 18px',
-    },
-  },
-  gradient: {
-    id: 'gradient',
-    name: '极光渐变',
-    style: {
-      backgroundColor: '#070d1a',
-      backgroundImage:
-        'radial-gradient(1200px 520px at 20% -10%, rgba(34,197,94,0.34), transparent 60%), radial-gradient(1000px 480px at 110% 110%, rgba(56,189,248,0.28), transparent 60%), radial-gradient(800px 400px at 80% 10%, rgba(139,92,246,0.20), transparent 60%)',
-    },
-  },
-  matrix: {
-    id: 'matrix',
-    name: '层叠山峦',
-    style: {
-      backgroundColor: '#0a1420',
-      backgroundImage:
-        'radial-gradient(80% 55% at 30% 118%, rgba(30,58,95,0.55), transparent 62%), radial-gradient(70% 45% at 70% 122%, rgba(20,45,80,0.55), transparent 62%), radial-gradient(60% 38% at 50% 128%, rgba(56,189,248,0.22), transparent 60%), radial-gradient(130% 60% at 50% 135%, rgba(34,197,94,0.12), transparent 65%)',
     },
   },
   scanlines: {
@@ -71,13 +52,44 @@ export const BACKGROUNDS: Record<string, BgPreset> = {
       backgroundSize: '140px 140px, 180px 180px, 220px 220px, 160px 160px, 200px 200px, 100% 100%',
     },
   },
-  waves: {
-    id: 'waves',
-    name: '波浪',
+  // 深海：墨蓝渐变 + 自上方斜射的微弱光束
+  deepsea: {
+    id: 'deepsea',
+    name: '深海',
     style: {
-      backgroundColor: '#062031',
+      backgroundColor: '#04131c',
       backgroundImage:
-        'radial-gradient(120% 60% at 50% 110%, rgba(34,197,94,0.25), transparent 60%), radial-gradient(100% 50% at 50% 120%, rgba(56,189,248,0.22), transparent 65%), repeating-radial-gradient(ellipse at 50% 120%, transparent 0, transparent 24px, rgba(148,163,184,0.08) 24px, rgba(148,163,184,0.08) 25px)',
+        'repeating-linear-gradient(102deg, transparent 0, transparent 46px, rgba(125,211,252,0.045) 46px, rgba(125,211,252,0.045) 54px, transparent 54px, transparent 104px), radial-gradient(1100px 520px at 50% -12%, rgba(56,189,248,0.20), transparent 62%), radial-gradient(800px 420px at 85% 115%, rgba(16,185,129,0.10), transparent 60%), linear-gradient(180deg, #061a26 0%, #04121b 55%, #030c12 100%)',
+    },
+  },
+  // 晚霞：靛蓝夜空过渡到地平线的暖橙余晖
+  dusk: {
+    id: 'dusk',
+    name: '晚霞',
+    style: {
+      backgroundColor: '#120b1e',
+      backgroundImage:
+        'radial-gradient(1000px 460px at 50% 118%, rgba(251,146,60,0.30), transparent 64%), radial-gradient(760px 400px at 12% 0%, rgba(139,92,246,0.20), transparent 60%), radial-gradient(700px 380px at 90% 8%, rgba(236,72,153,0.12), transparent 60%), linear-gradient(180deg, #0c0a1c 0%, #1a1027 58%, #251226 100%)',
+    },
+  },
+  // 霓虹：近黑底 + 洋红 / 青色对角光晕与细雨丝
+  neon: {
+    id: 'neon',
+    name: '霓虹',
+    style: {
+      backgroundColor: '#07060f',
+      backgroundImage:
+        'repeating-linear-gradient(90deg, rgba(255,255,255,0.028) 0, rgba(255,255,255,0.028) 1px, transparent 1px, transparent 7px), radial-gradient(760px 440px at 100% 0%, rgba(236,72,153,0.18), transparent 62%), radial-gradient(760px 440px at 0% 100%, rgba(34,211,238,0.15), transparent 62%), linear-gradient(180deg, #08070f, #05050b)',
+    },
+  },
+  // 碳纤：深灰底 + 细密斜纹编织质感
+  carbon: {
+    id: 'carbon',
+    name: '碳纤',
+    style: {
+      backgroundColor: '#0d0f12',
+      backgroundImage:
+        'repeating-linear-gradient(45deg, rgba(255,255,255,0.032) 0, rgba(255,255,255,0.032) 2px, transparent 2px, transparent 6px), repeating-linear-gradient(-45deg, rgba(255,255,255,0.022) 0, rgba(255,255,255,0.022) 2px, transparent 2px, transparent 6px), radial-gradient(900px 500px at 50% -20%, rgba(148,163,184,0.10), transparent 62%)',
     },
   },
 }
@@ -86,8 +98,17 @@ export const BACKGROUNDS: Record<string, BgPreset> = {
 export const XTERM_BG_CLASSIC = '#070d1a'
 export const XTERM_BG_TEXTURE = 'rgba(0, 0, 0, 0)'
 
-// 轮播顺序：经典 → 网格 → 圆点 → 极光渐变 → 层叠山峦 → 电路板 → 星空 → 波浪（若上传了图片 → 图片）
-export const CYCLE_ORDER: TermBgId[] = ['classic', 'grid', 'dots', 'gradient', 'matrix', 'scanlines', 'stars', 'waves']
+// 轮播顺序：经典 → 圆点 → 电路板 → 星空 → 深海 → 晚霞 → 霓虹 → 碳纤（若上传了图片 → 图片）
+export const CYCLE_ORDER: TermBgId[] = [
+  'classic',
+  'dots',
+  'scanlines',
+  'stars',
+  'deepsea',
+  'dusk',
+  'neon',
+  'carbon',
+]
 
 export function bgStyle(
   id: TermBgId,

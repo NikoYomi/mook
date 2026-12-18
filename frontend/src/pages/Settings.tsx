@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Modal from '../components/Modal'
 import { useAuth } from '../store/auth'
+import { useVersion } from '../store/version'
 import { useI18n } from '../utils/i18n'
 import { APP_VERSION } from '../version'
 import {
@@ -31,6 +32,8 @@ interface Props {
 export default function SettingsModal({ open, initialTab = 'general', onClose }: Props) {
   const t = useI18n()
   const user = useAuth((s) => s.user)
+  const versionInfo = useVersion((s) => s.info)
+  const hasUpdate = Boolean(versionInfo?.has_update && versionInfo?.latest)
   const [tab, setTab] = useState<SettingsTab>(initialTab)
 
   // 悬浮提示（2 秒自动消失）
@@ -93,7 +96,21 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
                 <UserIcon size={12} className="shrink-0" />
                 <span className="truncate">{user}</span>
               </div>
-              <div className="mt-0.5">Mook v{APP_VERSION}</div>
+              <button
+                type="button"
+                onClick={() => setTab('about')}
+                className="mt-0.5 flex cursor-pointer items-center gap-1.5 text-left transition-colors duration-150 hover:text-soft"
+                title={hasUpdate ? `发现新版本 v${versionInfo?.latest}，点击查看` : '查看版本信息'}
+              >
+                <span>Mook v{APP_VERSION}</span>
+                {hasUpdate && (
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-danger"
+                    role="img"
+                    aria-label="发现新版本"
+                  />
+                )}
+              </button>
             </div>
           </nav>
 

@@ -1,7 +1,7 @@
 import { ReactElement, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './store/auth'
-import { useSettings, applyTheme, resolveTheme } from './store/settings'
+import { useSettings, applyTheme } from './store/settings'
 import Login from './pages/Login'
 import Workspace from './components/Workspace'
 import { LoaderIcon, TerminalIcon } from './components/icons'
@@ -45,10 +45,7 @@ export default function App() {
     applyTheme(theme)
     if (theme !== 'system') return
     const mql = window.matchMedia('(prefers-color-scheme: light)')
-    const onChange = () => {
-      document.documentElement.dataset.theme = resolveTheme(theme)
-      document.documentElement.style.colorScheme = resolveTheme(theme)
-    }
+    const onChange = () => applyTheme(theme)
     mql.addEventListener('change', onChange)
     return () => mql.removeEventListener('change', onChange)
   }, [theme])

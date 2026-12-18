@@ -363,7 +363,7 @@ export default function Terminal({ serverId }: { serverId?: string }) {
         {sideTab === 'commands' ? (
           <CommonCommands onRun={runCommand} />
         ) : (
-          <AiPanel onRun={runCommand} ownerKey={activeTab?.key ?? null} />
+          <AiPanel onRun={runCommand} ownerKey={activeTab?.key ?? null} serverName={activeTab?.name} />
         )}
       </div>
     </div>

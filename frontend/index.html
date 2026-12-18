@@ -26,7 +26,7 @@
                 : 'dark'
               : theme
           document.documentElement.dataset.theme = resolved
-          var colors = { dark: '#05080f', light: '#f4f5f8', claude: '#faf9f5' }
+          var colors = { dark: '#05080f', light: '#f4f5f8', claude: '#faf9f5', chatgpt: '#ffffff', deepseek: '#f7f9ff' }
           var meta = document.querySelector('meta[name="theme-color"]')
           if (meta) meta.setAttribute('content', colors[resolved] || '#05080f')
         } catch (e) {

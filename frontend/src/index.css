@@ -104,18 +104,72 @@ html[data-theme='claude'] {
   --font-display: Georgia, "Times New Roman", "Songti SC", "STSong", serif;
 }
 
-/* 亮色/Claude 主题下黑阴影改柔和 */
+/* ---------- ChatGPT theme (黑白极简 + OpenAI 绿) ---------- */
+html[data-theme='chatgpt'] {
+  color-scheme: light;
+  --color-canvas: #ffffff;
+  --color-panel: #ffffff;
+  --color-panel-2: #f7f7f8;
+  --color-raise: #ececf1;
+  --color-line: #e5e5e5;
+  --color-line-strong: #d0d0d6;
+  --color-ink: #0d0d0d;
+  --color-soft: #565869;
+  --color-faint: #6e6e80;
+  --color-accent: #10a37f;
+  --color-accent-bright: #0e8f6f;
+  --color-accent-dim: #e7f6f1;
+  --color-accent-ink: #ffffff;
+  --color-danger: #dc2626;
+  --color-danger-dim: #feeceb;
+  --color-warn: #d97706;
+  --color-info: #2563eb;
+  --app-glow: rgba(16, 163, 127, 0.05);
+}
+
+/* ---------- DeepSeek theme (浅蓝白 + DeepSeek 蓝) ---------- */
+html[data-theme='deepseek'] {
+  color-scheme: light;
+  --color-canvas: #f7f9ff;
+  --color-panel: #ffffff;
+  --color-panel-2: #f1f5ff;
+  --color-raise: #e7eeff;
+  --color-line: #dfe7fb;
+  --color-line-strong: #c3d0f2;
+  --color-ink: #14203c;
+  --color-soft: #4f5f85;
+  --color-faint: #6c7ba1;
+  --color-accent: #4d6bfe;
+  --color-accent-bright: #3b5bdb;
+  --color-accent-dim: #e9efff;
+  --color-accent-ink: #ffffff;
+  --color-danger: #dc2626;
+  --color-danger-dim: #feeceb;
+  --color-warn: #d97706;
+  --color-info: #2563eb;
+  --app-glow: rgba(77, 107, 254, 0.08);
+}
+
+/* 亮色系主题下黑阴影改柔和 */
 html[data-theme='light'] .shadow-black\/40,
 html[data-theme='light'] .shadow-black\/50,
 html[data-theme='light'] .shadow-black\/60,
 html[data-theme='claude'] .shadow-black\/40,
 html[data-theme='claude'] .shadow-black\/50,
-html[data-theme='claude'] .shadow-black\/60 {
+html[data-theme='claude'] .shadow-black\/60,
+html[data-theme='chatgpt'] .shadow-black\/40,
+html[data-theme='chatgpt'] .shadow-black\/50,
+html[data-theme='chatgpt'] .shadow-black\/60,
+html[data-theme='deepseek'] .shadow-black\/40,
+html[data-theme='deepseek'] .shadow-black\/50,
+html[data-theme='deepseek'] .shadow-black\/60 {
   --tw-shadow-color: rgba(29, 29, 31, 0.08);
 }
 
 html[data-theme='light'] .bg-panel\/40,
-html[data-theme='claude'] .bg-panel\/40 {
+html[data-theme='claude'] .bg-panel\/40,
+html[data-theme='chatgpt'] .bg-panel\/40,
+html[data-theme='deepseek'] .bg-panel\/40 {
   background-color: rgba(255, 255, 255, 0.72);
 }
 
@@ -125,6 +179,12 @@ html[data-theme='claude'] ::selection {
 }
 html[data-theme='claude'] ::selection {
   background: rgba(201, 100, 66, 0.22);
+}
+html[data-theme='chatgpt'] ::selection {
+  background: rgba(16, 163, 127, 0.22);
+}
+html[data-theme='deepseek'] ::selection {
+  background: rgba(77, 107, 254, 0.20);
 }
 
 html[data-theme='light'] *::-webkit-scrollbar-thumb {
@@ -139,9 +199,23 @@ html[data-theme='claude'] *::-webkit-scrollbar-thumb {
 html[data-theme='claude'] *::-webkit-scrollbar-thumb:hover {
   background: #c4bdac;
 }
+html[data-theme='chatgpt'] *::-webkit-scrollbar-thumb {
+  background: #d4d4d8;
+}
+html[data-theme='chatgpt'] *::-webkit-scrollbar-thumb:hover {
+  background: #bcbcc4;
+}
+html[data-theme='deepseek'] *::-webkit-scrollbar-thumb {
+  background: #c9d4f2;
+}
+html[data-theme='deepseek'] *::-webkit-scrollbar-thumb:hover {
+  background: #b0c0ea;
+}
 
 html[data-theme='light'] .btn-primary,
-html[data-theme='claude'] .btn-primary {
+html[data-theme='claude'] .btn-primary,
+html[data-theme='chatgpt'] .btn-primary,
+html[data-theme='deepseek'] .btn-primary {
   color: var(--color-accent-ink);
 }
 

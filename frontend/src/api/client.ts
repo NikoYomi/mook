@@ -130,6 +130,57 @@ export interface CreateApiKeyResult {
   plaintext: string
 }
 
+/** 版本检查结果（GET /api/version） */
+export interface VersionInfo {
+  current: string
+  latest: string
+  has_update: boolean
+  release_url?: string
+  published_at?: string
+  checked_at: number
+  error?: string
+}
+
+/** Agent 审计日志条目 */
+export interface AuditLogEntry {
+  id: number
+  key_id: number
+  key_name: string
+  key_prefix: string
+  action: string
+  server_id: number
+  server_name: string
+  detail: string
+  status: 'ok' | 'error'
+  error?: string
+  duration_ms: number
+  created_at: string
+}
+
+export interface AuditListResult {
+  entries: AuditLogEntry[]
+  total: number
+  limit: number
+  offset: number
+}
+
+/** 持久化的 AI 对话历史条目 */
+export interface AIHistoryEntry {
+  id: number
+  kind: 'analyze' | 'command' | string
+  context: string
+  prompt: string
+  response: string
+  created_at: string
+}
+
+export interface AIHistoryListResult {
+  entries: AIHistoryEntry[]
+  total: number
+  limit: number
+  offset: number
+}
+
 async function doRequest<T>(path: string, options: RequestInit): Promise<T> {
   const res = await fetch(withBase(path), {
     credentials: 'same-origin',
@@ -187,9 +238,32 @@ export const api = {
   saveAiSettings: (s: { base_url: string; model: string; api_key: string; provider_id: string; custom_name: string }) =>
     request<SaveAiResult>('/api/settings/ai', { method: 'POST', body: JSON.stringify(s) }),
 
-  aiCommand: (prompt: string) => request<{ result: string }>('/api/ai/command', { method: 'POST', body: JSON.stringify({ prompt }) }),
-  aiAnalyze: (content: string, signal?: AbortSignal) =>
-    request<{ result: string }>('/api/ai/analyze', { method: 'POST', body: JSON.stringify({ content }), signal }),
+  aiCommand: (prompt: string, context?: string) =>
+    request<{ result: string }>('/api/ai/command', { method: 'POST', body: JSON.stringify({ prompt, context }) }),
+  aiAnalyze: (content: string, signal?: AbortSignal, context?: string) =>
+    request<{ result: string }>('/api/ai/analyze', { method: 'POST', body: JSON.stringify({ content, context }), signal }),
+
+  // ---- AI 对话历史 ----
+  listAIHistory: (limit = 50, offset = 0) =>
+    request<AIHistoryListResult>(`/api/ai/history?limit=${limit}&offset=${offset}`),
+  deleteAIHistory: (id: number) => request<{ ok: boolean }>(`/api/ai/history/${id}`, { method: 'DELETE' }),
+  clearAIHistory: () => request<{ ok: boolean }>('/api/ai/history', { method: 'DELETE' }),
+
+  // ---- 版本检查 ----
+  checkVersion: () => request<VersionInfo>('/api/version'),
+
+  // ---- Agent 审计日志 ----
+  listAudit: (params: { limit?: number; offset?: number; server_id?: number; action?: string; q?: string }) => {
+    const qs = new URLSearchParams()
+    if (params.limit != null) qs.set('limit', String(params.limit))
+    if (params.offset != null) qs.set('offset', String(params.offset))
+    if (params.server_id) qs.set('server_id', String(params.server_id))
+    if (params.action) qs.set('action', params.action)
+    if (params.q) qs.set('q', params.q)
+    const s = qs.toString()
+    return request<AuditListResult>(`/api/audit${s ? `?${s}` : ''}`)
+  },
+  clearAudit: () => request<{ ok: boolean }>('/api/audit', { method: 'DELETE' }),
 
   // ---- SFTP 文件管理 ----
   listFiles: (serverId: number, dir: string) =>

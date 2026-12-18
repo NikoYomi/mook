@@ -178,7 +178,9 @@ export default function KeysTab({ showToast, active }: Props) {
       ) : (
         <ul className="space-y-2.5">
           {keys.map((k) => {
-            const expired = !!k.expires_at && new Date(k.expires_at).getTime() < Date.now()
+            // 后端用 Go 零值时间（0001-01-01T00:00:00Z）表示「永不过期」，不能当成已过期
+            const hasExpiry = !!k.expires_at && !k.expires_at.startsWith('0001')
+            const expired = hasExpiry && new Date(k.expires_at).getTime() < Date.now()
             const status = k.revoked ? '已撤销' : expired ? '已过期' : '有效'
             const statusCls = k.revoked || expired ? 'text-danger' : 'text-accent'
             return (
@@ -241,8 +243,8 @@ export default function KeysTab({ showToast, active }: Props) {
                   {k.last_used_at && !k.last_used_at.startsWith('0001')
                     ? `最后使用 ${formatTime(k.last_used_at)}`
                     : '从未使用'}
-                  {k.expires_at && !k.expires_at.startsWith('0001')
-                    ? ` · 有效期至 ${formatTime(k.expires_at)}`
+                  {hasExpiry
+                    ? ` · ${expired ? '已于' : '有效期至'} ${formatTime(k.expires_at)}${expired ? ' 过期' : ''}`
                     : ' · 永不过期'}
                 </p>
               </li>

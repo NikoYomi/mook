@@ -1,11 +1,29 @@
+import { useEffect } from 'react'
 import { withBase } from '../../api/base'
 import { APP_VERSION } from '../../version'
+import { useVersion } from '../../store/version'
 import { useI18n } from '../../utils/i18n'
-import { GithubIcon, KeyIcon, ShieldIcon, SparklesIcon, TerminalIcon } from '../../components/icons'
+import {
+  ArrowUpIcon,
+  GithubIcon,
+  KeyIcon,
+  ShieldIcon,
+  SparklesIcon,
+  TerminalIcon,
+} from '../../components/icons'
 import { SettingsCard, SettingsHeader } from './ui'
 
 export default function AboutTab() {
   const t = useI18n()
+  const info = useVersion((s) => s.info)
+  const loading = useVersion((s) => s.loading)
+  const check = useVersion((s) => s.check)
+  const hasUpdate = Boolean(info?.has_update && info?.latest)
+
+  useEffect(() => {
+    if (!info && !loading) void check()
+  }, [info, loading, check])
+
   return (
     <div className="space-y-5">
       <SettingsHeader
@@ -25,16 +43,50 @@ export default function AboutTab() {
               <p className="mt-0.5 text-[11px] text-faint">AI 驱动的自托管 SSH 终端</p>
             </div>
           </div>
-          <a
-            href="https://github.com/NikoYomi/mook"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Mook 开源项目地址"
-            className="flex items-center gap-1.5 rounded-lg border border-line bg-canvas/40 px-2.5 py-1.5 text-[12px] text-soft transition-colors duration-150 hover:border-line-strong hover:text-ink"
-          >
-            <GithubIcon size={15} />
-            v{APP_VERSION}
-          </a>
+          <div className="flex flex-col items-end gap-1.5">
+            <a
+              href="https://github.com/NikoYomi/mook"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Mook 开源项目地址"
+              className="flex items-center gap-1.5 rounded-lg border border-line bg-canvas/40 px-2.5 py-1.5 text-[12px] text-soft transition-colors duration-150 hover:border-line-strong hover:text-ink"
+            >
+              <GithubIcon size={15} />
+              v{APP_VERSION}
+            </a>
+            {hasUpdate ? (
+              <a
+                href={info?.release_url || 'https://github.com/NikoYomi/mook/releases'}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`发现新版本 v${info?.latest}，点击前往 GitHub 查看`}
+                className="flex items-center gap-1 rounded-full border border-accent/30 bg-accent-dim px-2.5 py-0.5 text-[11px] font-medium text-accent-bright transition-colors duration-150 hover:bg-accent/20"
+              >
+                <ArrowUpIcon size={11} /> 最新版本 v{info?.latest}
+              </a>
+            ) : info?.error ? (
+              <button
+                type="button"
+                onClick={() => void check()}
+                className="cursor-pointer text-[11px] text-faint underline-offset-2 transition-colors duration-150 hover:text-soft hover:underline"
+                title={info.error}
+              >
+                检查更新失败，点击重试
+              </button>
+            ) : loading ? (
+              <span className="text-[11px] text-faint">正在检查更新…</span>
+            ) : info?.latest ? (
+              <span className="text-[11px] text-faint">已是最新版本</span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void check()}
+                className="cursor-pointer text-[11px] text-faint transition-colors duration-150 hover:text-soft"
+              >
+                检查更新
+              </button>
+            )}
+          </div>
         </div>
       </SettingsCard>
 
