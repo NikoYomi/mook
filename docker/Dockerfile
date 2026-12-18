@@ -15,6 +15,7 @@ RUN npm run build
 # ---------- 阶段 2：构建后端（内嵌前端，单二进制） ----------
 FROM ${BASE_IMAGE}/golang:1.26-alpine AS backend
 ARG GOPROXY
+ARG VERSION=""
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN GOPROXY=${GOPROXY} go mod download
@@ -22,7 +23,8 @@ COPY cmd ./cmd
 COPY internal ./internal
 COPY web ./web
 COPY --from=frontend /app/web/dist ./web/dist
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/mook ./cmd/mook
+# 版本号默认取代码中的值；发布构建通过 --build-arg VERSION=<tag版本> 注入
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w ${VERSION:+-X mook/internal/version.Version=${VERSION}}" -o /out/mook ./cmd/mook
 
 # ---------- 阶段 3：运行 ----------
 FROM ${BASE_IMAGE}/alpine:3.24

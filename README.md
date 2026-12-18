@@ -4,7 +4,7 @@
   <img src="frontend/public/icon.png" alt="Mook" width="120" />
 </p>
 
-[![Version](https://img.shields.io/badge/version-v0.5.0-34c759.svg)](https://github.com/NikoYomi/mook)
+[![Version](https://img.shields.io/badge/version-v0.5.1-34c759.svg)](https://github.com/NikoYomi/mook)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](#-license)
 [![Architecture](https://img.shields.io/badge/arch-amd64%20%7C%20arm64-informational.svg)](#-docker-%E9%83%A8%E7%BD%B2)
 [![Docker](https://img.shields.io/badge/docker-ghcr.io/nikoyomi/mook-2496ED.svg)](#-docker-%E9%83%A8%E7%BD%B2)
@@ -21,7 +21,7 @@ Mook 是一个**自托管**的服务器运维工作台：把 Web SSH 终端、�
 - **浏览器即终端**：基于 xterm.js 的 Web SSH，多标签并行会话、自动重连、原生复制粘贴
 - **AI 写在骨子里**：对接 OpenAI 兼容接口，支持大模型辅助
 
-**当前版本：v0.5.0** 
+**当前版本：v0.5.1** 
 
 > 📖 **完整使用介绍**：[Mook —— 免费开源的自托管 AI 中端页面](https://blog.snty.de/archives/mookmian-fei-kai-yuan-de-aizhong-duan-ye-mian)
 
@@ -277,6 +277,7 @@ export MOOK_API_KEY=mk_你的密钥
 - ✅ v0.4.3 —— 飞牛 fnOS 套件版开放宿主机端口（安装向导选端口），外部 Agent / 插件可直连
 - ✅ v0.4.5 —— 修复套件版直连端口 404：TCP 侧同时接受带前缀与不带前缀的路径
 - ✅ v0.4.6 —— 访问密钥弹窗的 MOOK_URL 改用实际访问地址，不再写死 5866
+- ✅ v0.5.1 —— 版本注入与更新弹窗 / 常用命令按主机分配 + 命令管理页 / 移动端触控快捷键工具栏
 - ✅ v0.5.0 —— 架构现代化：单二进制内嵌前端 / 版本化迁移 / 安全加固（TOFU 主机指纹、Origin 校验、安全头、备份去明文）/ 全新 UI 与 6 套主题 / 审计日志 / AI 沟通历史 / 版本检查 / 移动端适配 / 侧栏拖拽 / 项目外黑盒测试
 - ⏳ v0.5 —— 文件管理增强 + Docker 可视化管理（容器列表 / 启停 / 日志 / Shell）
 - ⏳ v1.0 —— Agent + Relay 中转同步
@@ -285,6 +286,14 @@ export MOOK_API_KEY=mk_你的密钥
 ---
 
 ## 📄 更新日志
+
+### v0.5.1
+
+**吸收社区 PR 反馈的优化**
+
+- 版本与更新（参考 PR #2）：发布构建通过 `-ldflags` 注入 tag 版本号（CI 自动注入）；登录后发现新版本弹窗（查看新版本 / 稍后提醒 / 此版本不再提示）；关于页新增「自动检查更新」开关；手动检查强制刷新缓存（`GET /api/version?force=1`）；界面版本号优先显示后端版本
+- 常用命令按主机分配（参考 PR #3）：命令适用范围支持「通用」或「指定主机」；终端右侧栏只显示当前主机可用的命令，并可按「全部 / 本机 / 通用」筛选；新增「命令」管理页（`/commands`），支持搜索、按主机筛选、批量设为通用 / 分配主机 / 删除；新增单条命令增删改接口，避免网页端与 Agent 同时编辑互相覆盖；Agent API / MCP 支持 `scope`、`server_ids` 与按主机过滤；备份还原自动重映射主机关联
+- 移动端终端增强（参考 PR #4）：触屏设备新增可展开的「快捷键」工具栏（唤起软键盘、单次 Ctrl / Alt 修饰键、Esc / Tab / 方向键、^C / ^D / ^L / ^Z 与常用符号）；软键盘弹出时同步可视视口高度，避免终端输入区被遮挡
 
 ### v0.5.0
 

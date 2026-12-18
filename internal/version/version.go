@@ -3,4 +3,7 @@ package version
 
 // Version is the Mook release version. Keep in sync with frontend/package.json,
 // mcp/package.json, fnos/manifest and docker/docker-compose.yml.
-const Version = "0.5.0"
+// Release builds override it at link time:
+//
+//	-ldflags "-X mook/internal/version.Version=0.5.1"
+var Version = "0.5.1"

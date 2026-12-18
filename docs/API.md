@@ -75,9 +75,14 @@
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | /api/commands | 常用命令列表 |
-| PUT | /api/commands | 全量保存常用命令 |
+| GET | /api/commands | 常用命令列表（`?server_id=` 只返回该主机可用的命令） |
+| POST | /api/commands | 新增单条命令 `{name, command, category?, pinned?, scope?, server_ids?}` |
+| PUT | /api/commands/{id} | 更新单条命令（只传要改的字段；`scope` 省略时保持原范围） |
+| DELETE | /api/commands/{id} | 删除单条命令 |
+| PUT | /api/commands | 全量保存（默认命令初始化 / 旧版备份还原用） |
 | POST | /api/commands/{id}/use | 使用某条命令（计数 +1，用于自动排序） |
+
+命令适用范围：`scope` 为 `"all"`（通用，所有主机可见，默认）或 `"hosts"`（仅 `server_ids` 中的主机可见；空数组表示「未关联主机」）。命令对象响应包含 `scope` 与 `server_ids` 字段。
 
 ## 备份与还原
 
@@ -198,9 +203,9 @@ X-API-Key: mk_xxxxxxxx...
 | GET | /api/agent/servers/{id}/files | servers:exec | 列目录 `?path=/etc` |
 | GET | /api/agent/servers/{id}/files/read | servers:exec | 读文件 `?path=/etc/hosts`（上限 1 MiB） |
 | POST | /api/agent/servers/{id}/files/write | servers:exec | 写文件 `{path, content}` |
-| GET | /api/agent/commands | commands:read | 常用命令列表 |
-| POST | /api/agent/commands | commands:write | 新增常用命令 |
-| PUT | /api/agent/commands/{id} | commands:write | 更新常用命令 |
+| GET | /api/agent/commands | commands:read | 常用命令列表（`?server_id=` 按主机过滤） |
+| POST | /api/agent/commands | commands:write | 新增常用命令（支持 `scope` / `server_ids`） |
+| PUT | /api/agent/commands/{id} | commands:write | 更新常用命令（支持 `scope` / `server_ids`） |
 | DELETE | /api/agent/commands/{id} | commands:write | 删除常用命令 |
 | POST | /api/agent/commands/{id}/use | commands:read | 使用计数 +1 |
 
@@ -247,3 +252,15 @@ cd mcp && npm install
 - 修改密码后该用户全部会话失效（需重新登录）。
 - `PUT /api/agent/commands/{id}` 的 `pinned` 改为可选：省略时保持原值。
 - 新增环境变量 `MOOK_SSH_HOSTKEY`（`tofu` 默认：首次信任并记录主机指纹，不匹配拒绝；`off` 恢复旧版不校验行为）。
+
+
+## v0.5.1 说明
+
+- 常用命令新增适用范围：`scope` = `"all"`（通用）或 `"hosts"`（指定主机，配合 `server_ids`）。旧命令自动视为通用。
+- 新增单条命令接口 `POST /api/commands`、`PUT /api/commands/{id}`、`DELETE /api/commands/{id}`；网页端日常增删改改用单条接口，避免全量覆盖冲掉 Agent 同时写入的命令。`PUT /api/commands` 保留用于默认命令初始化与旧版备份还原。
+- `GET /api/commands` 与 `GET /api/agent/commands` 支持 `?server_id=`，只返回该主机可用的命令。
+- Agent 新增/更新命令支持 `scope`、`server_ids`（更新时不传 `scope` 保持原范围；非法 `scope` 返回 400）。
+- 删除服务器只解除命令与主机的关联，命令保留；若命令关联的主机全部被删除，会显示为「未关联主机」而不是变为全局可见。
+- 备份包含命令适用范围；还原时按新服务器 id 重新映射关联。
+- `GET /api/version` 支持 `?force=1` 强制刷新缓存（默认成功缓存 30 分钟、失败缓存 1 分钟）。
+- 发布构建通过 `-ldflags "-X mook/internal/version.Version=<版本>"` 注入版本号（CI 在打 tag 时自动注入）。
