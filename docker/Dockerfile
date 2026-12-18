@@ -4,7 +4,7 @@ ARG NPM_REGISTRY=https://registry.npmjs.org
 ARG GOPROXY=https://proxy.golang.org,direct
 
 # ---------- 阶段 1：构建前端（输出到 web/dist，由后端 go:embed 内嵌） ----------
-FROM ${BASE_IMAGE}/node:26.7-alpine AS frontend
+FROM ${BASE_IMAGE}/node:26-alpine AS frontend
 ARG NPM_REGISTRY
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
