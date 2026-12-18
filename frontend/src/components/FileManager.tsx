@@ -217,7 +217,16 @@ export default function FileManager({ serverId }: { serverId: number | null }) {
       {error && (
         <div className="flex items-start gap-1.5 border-b border-danger/20 bg-danger-dim px-3 py-1.5 text-[11px] text-danger">
           <AlertIcon size={12} className="mt-0.5 shrink-0 text-danger" />
-          <span className="min-w-0 break-all">{error}</span>
+          <span className="min-w-0 flex-1 break-all">{error}</span>
+          <button
+            type="button"
+            onClick={() => load(dir)}
+            disabled={loading}
+            className="shrink-0 cursor-pointer rounded px-1.5 py-0.5 font-medium underline-offset-2 transition-colors duration-150 hover:bg-danger/10 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            title="重新加载当前目录"
+          >
+            重试
+          </button>
         </div>
       )}
 

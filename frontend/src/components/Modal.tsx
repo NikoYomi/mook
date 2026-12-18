@@ -10,13 +10,15 @@ interface Props {
   description?: string
   onClose: () => void
   children: ReactNode
-  width?: 'sm' | 'md' | 'lg' | 'xl'
+  width?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
   height?: string
+  /** Overrides the scrollable body container classes (e.g. flush layout). */
+  bodyClassName?: string
 }
 
-const WIDTHS = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-3xl' }
+const WIDTHS = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-3xl', '2xl': 'max-w-4xl' }
 
-export default function Modal({ open, title, description, onClose, children, width = 'md', height }: Props) {
+export default function Modal({ open, title, description, onClose, children, width = 'md', height, bodyClassName }: Props) {
   const boxRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
@@ -112,7 +114,7 @@ export default function Modal({ open, title, description, onClose, children, wid
             <XIcon size={16} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+        <div className={`min-h-0 flex-1 overflow-y-auto ${bodyClassName ?? 'px-4 py-4 sm:px-6 sm:py-5'}`}>{children}</div>
       </div>
     </div>,
     document.body

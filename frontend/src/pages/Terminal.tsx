@@ -1,3 +1,4 @@
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Modal from '../components/Modal'
@@ -30,6 +31,31 @@ interface TabInfo {
 
 const LS_TABS = 'mook.terminal.tabs'
 const LS_ACTIVE = 'mook.terminal.active'
+const LS_LEFT_W = 'mook.terminal.leftW'
+const LS_RIGHT_W = 'mook.terminal.rightW'
+
+// 侧栏宽度范围与默认值（桌面端可拖动调整）
+const LEFT_MIN = 220
+const LEFT_MAX = 520
+const LEFT_DEFAULT = 288
+const RIGHT_MIN = 260
+const RIGHT_MAX = 640
+const RIGHT_DEFAULT = 360
+const MIN_TERMINAL_W = 360
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.min(Math.max(n, min), Math.max(min, max))
+}
+
+function loadWidth(key: string, fallback: number, min: number, max: number): number {
+  try {
+    const raw = Number(localStorage.getItem(key))
+    if (Number.isFinite(raw) && raw > 0) return clamp(Math.round(raw), min, max)
+  } catch {
+    /* ignore */
+  }
+  return fallback
+}
 
 function loadTabs(): TabInfo[] {
   try {
@@ -66,6 +92,8 @@ export default function Terminal({ serverId }: { serverId?: string }) {
   const [leftTab, setLeftTab] = useState<'info' | 'files'>('info')
   const [sideOpen, setSideOpen] = useState(winW >= 1024)
   const [sideTab, setSideTab] = useState<'commands' | 'ai'>('commands')
+  const [leftW, setLeftW] = useState(() => loadWidth(LS_LEFT_W, LEFT_DEFAULT, LEFT_MIN, LEFT_MAX))
+  const [rightW, setRightW] = useState(() => loadWidth(LS_RIGHT_W, RIGHT_DEFAULT, RIGHT_MIN, RIGHT_MAX))
   const { toast, showToast } = useToast(2600)
 
   // 从持久化标签的最大 key 之后开始分配，避免刷新恢复后与已有 key 冲突
@@ -97,7 +125,96 @@ export default function Terminal({ serverId }: { serverId?: string }) {
     }
   }, [active])
 
+  // 记住用户拖动后的侧栏宽度
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_LEFT_W, String(leftW))
+    } catch {
+      /* ignore */
+    }
+  }, [leftW])
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_RIGHT_W, String(rightW))
+    } catch {
+      /* ignore */
+    }
+  }, [rightW])
+
   const handleInfoError = useCallback((msg: string) => showToast(msg, 'err'), [showToast])
+
+  // 侧栏最大宽度：保证终端区域至少保留 MIN_TERMINAL_W
+  const maxFor = useCallback(
+    (side: 'left' | 'right') => {
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 1440
+      if (side === 'left') {
+        return Math.max(LEFT_MIN, Math.min(LEFT_MAX, vw - (sideOpen ? rightW : 0) - MIN_TERMINAL_W))
+      }
+      return Math.max(RIGHT_MIN, Math.min(RIGHT_MAX, vw - (leftOpen ? leftW : 0) - MIN_TERMINAL_W))
+    },
+    [leftOpen, sideOpen, leftW, rightW],
+  )
+
+  // 窗口变窄或打开/收起侧栏时收敛侧栏宽度，避免终端被挤没
+  useEffect(() => {
+    const onResize = () => {
+      setLeftW((w) => Math.min(w, maxFor('left')))
+      setRightW((w) => Math.min(w, maxFor('right')))
+    }
+    onResize()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [maxFor])
+
+  const startResize = (side: 'left' | 'right') => (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    e.preventDefault()
+    const el = e.currentTarget
+    const startX = e.clientX
+    const startW = side === 'left' ? leftW : rightW
+    const min = side === 'left' ? LEFT_MIN : RIGHT_MIN
+    const max = maxFor(side)
+    try {
+      el.setPointerCapture(e.pointerId)
+    } catch {
+      /* ignore */
+    }
+    const prevCursor = document.body.style.cursor
+    const prevSelect = document.body.style.userSelect
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX
+      const next = clamp(side === 'left' ? startW + dx : startW - dx, min, max)
+      if (side === 'left') setLeftW(Math.round(next))
+      else setRightW(Math.round(next))
+    }
+    const finish = (ev: PointerEvent) => {
+      el.removeEventListener('pointermove', onMove)
+      el.removeEventListener('pointerup', finish)
+      el.removeEventListener('pointercancel', finish)
+      try {
+        el.releasePointerCapture(ev.pointerId)
+      } catch {
+        /* ignore */
+      }
+      document.body.style.cursor = prevCursor
+      document.body.style.userSelect = prevSelect
+    }
+    el.addEventListener('pointermove', onMove)
+    el.addEventListener('pointerup', finish)
+    el.addEventListener('pointercancel', finish)
+  }
+
+  const onResizeKey = (side: 'left' | 'right') => (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    const delta = (e.key === 'ArrowRight' ? 16 : -16) * (side === 'left' ? 1 : -1)
+    const min = side === 'left' ? LEFT_MIN : RIGHT_MIN
+    const max = maxFor(side)
+    if (side === 'left') setLeftW((w) => clamp(w + delta, min, max))
+    else setRightW((w) => clamp(w + delta, min, max))
+  }
 
   const openTab = useCallback((sid: number, name: string) => {
     const prev = tabsRef.current
@@ -252,6 +369,33 @@ export default function Terminal({ serverId }: { serverId?: string }) {
     </div>
   )
 
+  // 侧栏拖动手柄（仅桌面端显示；移动端侧栏为覆盖抽屉）
+  const resizeHandle = (side: 'left' | 'right') => (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={side === 'left' ? '调整左侧栏宽度' : '调整右侧栏宽度'}
+      aria-valuemin={side === 'left' ? LEFT_MIN : RIGHT_MIN}
+      aria-valuemax={maxFor(side)}
+      aria-valuenow={side === 'left' ? leftW : rightW}
+      tabIndex={0}
+      title="拖动调整宽度，双击恢复默认"
+      onPointerDown={startResize(side)}
+      onKeyDown={onResizeKey(side)}
+      onDoubleClick={() => (side === 'left' ? setLeftW(LEFT_DEFAULT) : setRightW(RIGHT_DEFAULT))}
+      className="group relative hidden w-1.5 shrink-0 cursor-col-resize touch-none select-none outline-none md:block"
+    >
+      <span
+        className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-line transition-colors duration-150 group-hover:bg-accent/60 group-focus-visible:bg-accent/60"
+        aria-hidden="true"
+      />
+      <span
+        className="absolute left-1/2 top-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-line-strong opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+        aria-hidden="true"
+      />
+    </div>
+  )
+
   return (
     <div className="flex h-full flex-col bg-canvas">
       {/* 标签栏 */}
@@ -361,9 +505,15 @@ export default function Terminal({ serverId }: { serverId?: string }) {
         )}
         {/* 左侧栏：服务器信息 + 文件管理 */}
         {leftOpen && (
-          <aside className="absolute inset-y-0 left-0 z-30 flex w-[min(20rem,86vw)] shrink-0 flex-col border-r border-line bg-panel/95 md:static md:z-auto md:w-64 md:bg-panel/80">
-            {sidePanel}
-          </aside>
+          <>
+            <aside
+              style={{ '--left-w': `${leftW}px` } as CSSProperties}
+              className="absolute inset-y-0 left-0 z-30 flex w-[min(20rem,86vw)] shrink-0 flex-col border-r border-line bg-panel/95 md:static md:z-auto md:w-[var(--left-w)] md:border-r-0 md:bg-panel/80"
+            >
+              {sidePanel}
+            </aside>
+            {resizeHandle('left')}
+          </>
         )}
 
         <div className="min-w-0 flex-1">
@@ -404,9 +554,15 @@ export default function Terminal({ serverId }: { serverId?: string }) {
 
         {/* 右侧栏：常用命令（默认）+ AI 助手 */}
         {sideOpen && (
-          <aside className="absolute inset-y-0 right-0 z-30 flex w-[min(20rem,86vw)] shrink-0 flex-col border-l border-line bg-panel/95 md:static md:z-auto md:w-72 md:bg-panel/80">
-            {rightPanel}
-          </aside>
+          <>
+            {resizeHandle('right')}
+            <aside
+              style={{ '--right-w': `${rightW}px` } as CSSProperties}
+              className="absolute inset-y-0 right-0 z-30 flex w-[min(20rem,86vw)] shrink-0 flex-col border-l border-line bg-panel/95 md:static md:z-auto md:w-[var(--right-w)] md:border-l-0 md:bg-panel/80"
+            >
+              {rightPanel}
+            </aside>
+          </>
         )}
       </div>
 

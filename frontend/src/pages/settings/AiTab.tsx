@@ -4,7 +4,8 @@ import { api, type CustomProviderSetting } from '../../api/client'
 import { useAi } from '../../store/ai'
 import { friendlyModelName } from '../../utils/command'
 import { AI_PROVIDERS, providerByBaseUrl } from '../../utils/aiProviders'
-import { CheckCircleIcon, LoaderIcon, XCircleIcon } from '../../components/icons'
+import { CheckCircleIcon, LoaderIcon, SparklesIcon, XCircleIcon } from '../../components/icons'
+import { SettingsCard, SettingsHeader } from './ui'
 
 interface Props {
   showToast: (msg: string, type?: 'ok' | 'err') => void
@@ -206,124 +207,111 @@ export default function AiTab({ showToast }: Props) {
   }
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-5">
+      <SettingsHeader
+        title="AI 助手"
+        description="配置 OpenAI 兼容接口，用于生成常用命令与分析日志"
+        icon={<SparklesIcon size={17} />}
+      />
+
       <div
-        className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-[13px] ${
-          validated
-            ? 'border-accent/25 bg-accent-dim text-accent-bright'
-            : 'border-line bg-panel-2 text-faint'
+        className={`flex items-center gap-3 rounded-xl border px-4 py-3 ${
+          validated ? 'border-accent/25 bg-accent-dim/60' : 'border-line bg-panel-2/50'
         }`}
       >
-        {validated ? (
-          <CheckCircleIcon size={15} className="shrink-0" />
-        ) : (
-          <XCircleIcon size={15} className="shrink-0" />
-        )}
-        <span>
-          {validated
-            ? `当前状态：已验证 · ${
-                providerId === 'custom' && customName
-                  ? customName
-                  : model
-                    ? friendlyModelName(model)
-                    : 'AI 已启用'
-              }`
-            : '当前状态：未启用'}
+        <span
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+            validated ? 'bg-accent/15 text-accent' : 'bg-panel text-faint'
+          }`}
+        >
+          {validated ? <CheckCircleIcon size={16} /> : <XCircleIcon size={16} />}
         </span>
+        <div className="min-w-0">
+          <div
+            className={`text-[13px] font-medium ${
+              validated ? 'text-accent-bright' : 'text-soft'
+            }`}
+          >
+            {validated ? 'AI 已启用' : 'AI 未启用'}
+          </div>
+          <div className="mt-0.5 truncate text-[11px] text-soft">
+            {validated
+              ? `当前状态：已验证 · ${
+                  providerId === 'custom' && customName
+                    ? customName
+                    : model
+                      ? friendlyModelName(model)
+                      : 'AI 已启用'
+                }`
+              : '当前状态：未启用 · 填写 API Key 并保存后即可使用'}
+          </div>
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-3.5">
-        <div>
-          <span className="label">选择厂商</span>
-          <select
-            value={providerId}
-            onChange={(e) => selectProvider(e.target.value)}
-            className="input cursor-pointer font-mono"
-          >
-            {providerOptions.map((p) => (
-              <option key={p.id} value={p.id} className="bg-panel text-ink">
-                {p.name}
-                {p.id.startsWith('custom:') ? '（自定义）' : ''}
-              </option>
-            ))}
-          </select>
-          {(providerId === 'custom' || providerId.startsWith('custom:')) && (
-            <input
-              value={customName}
-              onChange={(e) => setCustomName(e.target.value)}
-              className="input mt-2 font-mono"
-              placeholder="自定义厂商名称"
-            />
-          )}
-        </div>
+      <SettingsCard>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <span className="label">选择厂商</span>
+              <select
+                value={providerId}
+                onChange={(e) => selectProvider(e.target.value)}
+                className="input cursor-pointer font-mono"
+              >
+                {providerOptions.map((p) => (
+                  <option key={p.id} value={p.id} className="bg-panel text-ink">
+                    {p.name}
+                    {p.id.startsWith('custom:') ? '（自定义）' : ''}
+                  </option>
+                ))}
+              </select>
+              {(providerId === 'custom' || providerId.startsWith('custom:')) && (
+                <input
+                  value={customName}
+                  onChange={(e) => setCustomName(e.target.value)}
+                  className="input mt-2 font-mono"
+                  placeholder="自定义厂商名称"
+                />
+              )}
+            </div>
 
-        <label className="block">
-          <span className="label">接口地址（Base URL）</span>
-          <input
-            value={baseUrl}
-            onChange={(e) => {
-              setBaseUrl(e.target.value)
-              const p = providerByBaseUrl(e.target.value)
-              if (p) setProviderId(p.id)
-            }}
-            className="input font-mono"
-            placeholder="https://api.deepseek.com"
-          />
-        </label>
-
-        <label className="block">
-          <span className="label flex items-center gap-1.5">
-            API Key
-            {hasKey && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-accent/25 bg-accent-dim px-2 py-0.5 text-[11px] font-normal text-accent-bright">
-                <CheckCircleIcon size={11} /> 已配置
-              </span>
-            )}
-          </span>
-          <input
-            type="password"
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            className="input font-mono"
-            placeholder={hasKey ? '••••••••（留空则不修改）' : 'sk-...'}
-            autoComplete="off"
-          />
-        </label>
-
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="label">模型</span>
-            <button
-              type="button"
-              onClick={fetchModels}
-              disabled={modelsLoading}
-              title="从当前 AI 服务获取可用模型列表"
-              className="cursor-pointer text-[11px] font-medium text-accent-bright hover:text-accent disabled:opacity-50"
-            >
-              {modelsLoading ? '获取中…' : '获取可用模型'}
-            </button>
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="label">模型</span>
+                <button
+                  type="button"
+                  onClick={fetchModels}
+                  disabled={modelsLoading}
+                  title="从当前 AI 服务获取可用模型列表"
+                  className="mb-1.5 cursor-pointer text-[11px] font-medium text-accent-bright hover:text-accent disabled:opacity-50"
+                >
+                  {modelsLoading ? '获取中…' : '获取可用模型'}
+                </button>
+              </div>
+              {modelManual ? (
+                <input
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  className="input font-mono"
+                  placeholder="手动输入模型名"
+                />
+              ) : (
+                <select
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  className="input cursor-pointer font-mono"
+                >
+                  {modelOptions.map((m) => (
+                    <option key={m} value={m} className="bg-panel text-ink">
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
           </div>
-          {modelManual ? (
-            <input
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              className="input font-mono"
-              placeholder="手动输入模型名"
-            />
-          ) : (
-            <select
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              className="input cursor-pointer font-mono"
-            >
-              {modelOptions.map((m) => (
-                <option key={m} value={m} className="bg-panel text-ink">
-                  {m}
-                </option>
-              ))}
-            </select>
-          )}
-          <div className="mt-1.5 flex items-center justify-end gap-2">
+
+          <div className="flex items-center justify-end gap-2">
             <span
               className={`text-[11px] ${
                 modelsLoading
@@ -343,26 +331,60 @@ export default function AiTab({ showToast }: Props) {
                     : '填写 API Key 后自动获取该密钥支持的模型')}
             </span>
           </div>
-        </div>
 
-        {/* 保存按钮始终可见：即使模型列表拉取失败/为空也能保存配置 */}
-        <div className="flex justify-end pt-1">
-          <button
-            type="submit"
-            disabled={busy || modelsLoading}
-            className="btn-primary"
-            title="保存 AI 设置并验证连接"
-          >
-            {busy ? (
-              <>
-                <LoaderIcon size={14} className="animate-spin" /> 保存并验证中…
-              </>
-            ) : (
-              '保存设置'
-            )}
-          </button>
-        </div>
-      </form>
+          <label className="block">
+            <span className="label">接口地址（Base URL）</span>
+            <input
+              value={baseUrl}
+              onChange={(e) => {
+                setBaseUrl(e.target.value)
+                const p = providerByBaseUrl(e.target.value)
+                if (p) setProviderId(p.id)
+              }}
+              className="input font-mono"
+              placeholder="https://api.deepseek.com"
+            />
+          </label>
+
+          <label className="block">
+            <span className="label flex items-center gap-1.5">
+              API Key
+              {hasKey && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-accent/25 bg-accent-dim px-2 py-0.5 text-[11px] font-normal text-accent-bright">
+                  <CheckCircleIcon size={11} /> 已配置
+                </span>
+              )}
+            </span>
+            <input
+              type="password"
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              className="input font-mono"
+              placeholder={hasKey ? '••••••••（留空则不修改）' : 'sk-...'}
+              autoComplete="off"
+            />
+          </label>
+
+          {/* 保存按钮始终可见：即使模型列表拉取失败/为空也能保存配置 */}
+          <div className="flex items-center justify-between gap-3 border-t border-line/70 pt-4">
+            <span className="text-[11px] text-faint">保存后会自动验证密钥与模型</span>
+            <button
+              type="submit"
+              disabled={busy || modelsLoading}
+              className="btn-primary"
+              title="保存 AI 设置并验证连接"
+            >
+              {busy ? (
+                <>
+                  <LoaderIcon size={14} className="animate-spin" /> 保存并验证中…
+                </>
+              ) : (
+                '保存设置'
+              )}
+            </button>
+          </div>
+        </form>
+      </SettingsCard>
     </div>
   )
 }

@@ -9,8 +9,10 @@ import { useI18n } from '../../utils/i18n'
 import { MIN_PASSWORD_LEN } from '../../utils/password'
 import { isDragSelectingInside } from '../../utils/selection'
 import {
+  CheckCircleIcon,
   EyeIcon,
   EyeOffIcon,
+  KeyIcon,
   LayersIcon,
   LoaderIcon,
   SettingsIcon,
@@ -18,6 +20,18 @@ import {
   UploadIcon,
   UserIcon,
 } from '../../components/icons'
+import { SettingsCard, SettingsHeader } from './ui'
+
+const THEME_PREVIEWS: Record<ThemeMode, { bg: string; accent: string; ink: string }> = {
+  dark: { bg: '#0c1322', accent: '#22c55e', ink: '#eef2f8' },
+  light: { bg: '#ffffff', accent: '#15803d', ink: '#16181d' },
+  claude: { bg: '#faf9f5', accent: '#c96442', ink: '#1f1e1d' },
+  system: {
+    bg: 'linear-gradient(90deg,#0c1322 50%,#f4f5f8 50%)',
+    accent: '#22c55e',
+    ink: '#94a3b8',
+  },
+}
 
 interface Props {
   showToast: (msg: string, type?: 'ok' | 'err') => void
@@ -122,134 +136,176 @@ export default function GeneralTab({ showToast, onClose }: Props) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-lg border border-line bg-panel-2 p-3.5">
-        <p className="flex items-center gap-1.5 text-[13px] font-medium text-ink">
-          <ShieldIcon size={14} className="text-accent" /> 账户安全
-        </p>
-        <div className="mt-3 space-y-3">
-          <form onSubmit={handleUsername} className="space-y-2">
-            <label className="block">
+    <div className="space-y-5">
+      <SettingsHeader
+        title={t('general')}
+        description="账户安全、界面外观与终端显示偏好"
+        icon={<SettingsIcon size={17} />}
+      />
+
+      {/* 账户安全 */}
+      <SettingsCard
+        title="账户安全"
+        description="登录 Mook 使用的用户名与密码"
+        icon={<ShieldIcon size={14} />}
+      >
+        <div className="space-y-4">
+          <form onSubmit={handleUsername} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <label className="block min-w-0 flex-1">
               <span className="label">用户名</span>
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <UserIcon
-                    size={15}
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"
-                  />
-                  <input
-                    value={username}
-                    onChange={(e) => setUsernameInput(e.target.value)}
-                    className="input pl-9"
-                    placeholder="admin"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={accountBusy}
-                  className="btn-primary flex-none"
-                  title="保存新的用户名"
-                >
-                  保存用户名
-                </button>
+              <div className="relative">
+                <UserIcon
+                  size={15}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"
+                />
+                <input
+                  value={username}
+                  onChange={(e) => setUsernameInput(e.target.value)}
+                  className="input pl-9"
+                  placeholder="admin"
+                />
               </div>
             </label>
+            <button
+              type="submit"
+              disabled={accountBusy}
+              className="btn-primary flex-none"
+              title="保存新的用户名"
+            >
+              保存用户名
+            </button>
           </form>
-          <button
-            type="button"
-            onClick={() => {
-              setPwdChangeOpen(true)
-              setPwdVerified(false)
-              setOldPassword('')
-              setNewPassword('')
-              setConfirmPassword('')
-            }}
-            className="btn-danger w-full flex-none"
-            title="通过弹窗验证当前密码后设置新密码"
-          >
-            修改登录密码
-          </button>
+          <div className="flex flex-col gap-2.5 border-t border-line/70 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="text-[13px] font-medium text-ink">登录密码</div>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-soft">
+                修改后所有已登录会话将失效，需要使用新密码重新登录
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setPwdChangeOpen(true)
+                setPwdVerified(false)
+                setOldPassword('')
+                setNewPassword('')
+                setConfirmPassword('')
+              }}
+              className="btn-ghost flex-none self-start hover:border-danger/40 hover:bg-danger-dim hover:text-danger sm:self-auto"
+              title="通过弹窗验证当前密码后设置新密码"
+            >
+              <KeyIcon size={14} /> 修改登录密码
+            </button>
+          </div>
         </div>
-      </div>
+      </SettingsCard>
 
       {/* 外观 */}
-      <div className="rounded-lg border border-line bg-panel-2 p-3.5">
-        <p className="flex items-center gap-1.5 text-[13px] font-medium text-ink">
-          <SettingsIcon size={14} className="text-accent" /> {t('appearance')}
-        </p>
-
-        <div className="mt-3">
-          <span className="label">{t('theme')}</span>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-            {(
-              [
-                { value: 'dark', label: t('themeDark'), dot: '#0c1322' },
-                { value: 'light', label: t('themeLight'), dot: '#ffffff' },
-                { value: 'claude', label: 'Claude', dot: '#c96442' },
-                { value: 'system', label: t('themeSystem'), dot: 'linear-gradient(90deg,#0c1322 50%,#ffffff 50%)' },
-              ] as { value: ThemeMode; label: string; dot: string }[]
-            ).map((opt) => (
+      <SettingsCard
+        title={t('appearance')}
+        description="主题配色与界面语言，切换后立即生效"
+        icon={<SettingsIcon size={14} />}
+      >
+        <div className="space-y-4">
+          <div>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[13px] font-medium text-ink">{t('theme')}</span>
+              <span className="text-[11px] text-faint">选择界面配色</span>
+            </div>
+            <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {(
+                [
+                  { value: 'dark', label: t('themeDark') },
+                  { value: 'light', label: t('themeLight') },
+                  { value: 'claude', label: 'Claude' },
+                  { value: 'system', label: t('themeSystem') },
+                ] as { value: ThemeMode; label: string }[]
+              ).map((opt) => {
+                const p = THEME_PREVIEWS[opt.value]
+                const active = theme === opt.value
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setTheme(opt.value)}
+                    title={`切换到${opt.label}主题`}
+                    aria-pressed={active}
+                    className={`group cursor-pointer rounded-xl border p-2 text-left transition-all duration-150 ${
+                      active
+                        ? 'border-accent/60 bg-accent-dim/40 ring-2 ring-accent/20'
+                        : 'border-line bg-canvas/40 hover:border-line-strong hover:bg-panel'
+                    }`}
+                  >
+                    <span
+                      className="flex h-12 w-full items-center gap-1.5 rounded-lg border border-black/5 p-2"
+                      style={{ background: p.bg }}
+                      aria-hidden="true"
+                    >
+                      <span
+                        className="h-full w-1.5 rounded-full"
+                        style={{ background: p.accent }}
+                      />
+                      <span className="flex flex-col gap-1">
+                        <span
+                          className="block h-1.5 w-9 rounded-full"
+                          style={{ background: p.ink }}
+                        />
+                        <span
+                          className="block h-1.5 w-6 rounded-full opacity-50"
+                          style={{ background: p.ink }}
+                        />
+                      </span>
+                    </span>
+                    <span className="mt-2 flex items-center justify-between gap-1 px-0.5">
+                      <span
+                        className={`text-xs font-medium ${
+                          active ? 'text-accent-bright' : 'text-soft group-hover:text-ink'
+                        }`}
+                      >
+                        {opt.label}
+                      </span>
+                      {active && <CheckCircleIcon size={14} className="shrink-0 text-accent" />}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div className="border-t border-line/70 pt-4">
+            <div className="text-[13px] font-medium text-ink">{t('language')}</div>
+            <div className="mt-2.5 flex w-fit rounded-lg border border-line bg-canvas/50 p-0.5">
               <button
-                key={opt.value}
                 type="button"
-                onClick={() => setTheme(opt.value)}
-                title={`切换到${opt.label}主题`}
-                aria-pressed={theme === opt.value}
-                className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-2 py-2 text-[13px] transition-colors duration-150 ${
-                  theme === opt.value
-                    ? 'border-accent/50 bg-accent-dim text-accent-bright'
-                    : 'border-line bg-canvas/40 text-soft hover:border-line-strong hover:text-ink'
+                onClick={() => setEnglish(false)}
+                title="切换为简体中文界面"
+                className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${
+                  !english ? 'bg-panel text-ink shadow-sm' : 'text-soft hover:text-ink'
                 }`}
               >
-                <span
-                  className="h-3.5 w-3.5 shrink-0 rounded-full border border-line-strong"
-                  style={{ background: opt.dot }}
-                  aria-hidden="true"
-                />
-                {opt.label}
+                简体中文
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setEnglish(true)}
+                title="Switch to English"
+                className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${
+                  english ? 'bg-panel text-ink shadow-sm' : 'text-soft hover:text-ink'
+                }`}
+              >
+                English
+              </button>
+            </div>
           </div>
         </div>
-
-        <div className="mt-3.5">
-          <span className="label">{t('language')}</span>
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => setEnglish(false)}
-              title="切换为简体中文界面"
-              className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[13px] transition-colors duration-150 ${
-                !english
-                  ? 'border-accent/40 bg-accent-dim text-accent-bright'
-                  : 'border-line bg-canvas/40 text-soft hover:border-line-strong hover:text-ink'
-              }`}
-            >
-              简体中文
-            </button>
-            <button
-              type="button"
-              onClick={() => setEnglish(true)}
-              title="Switch to English"
-              className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[13px] transition-colors duration-150 ${
-                english
-                  ? 'border-accent/40 bg-accent-dim text-accent-bright'
-                  : 'border-line bg-canvas/40 text-soft hover:border-line-strong hover:text-ink'
-              }`}
-            >
-              English
-            </button>
-          </div>
-        </div>
-      </div>
+      </SettingsCard>
 
       {/* 终端背景 */}
-      <div className="rounded-lg border border-line bg-panel-2 p-3.5">
-        <p className="flex items-center gap-1.5 text-[13px] font-medium text-ink">
-          <LayersIcon size={14} className="text-accent" /> 终端背景
-        </p>
-
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <SettingsCard
+        title="终端背景"
+        description="终端会话的默认背景，也可上传自定义图片"
+        icon={<LayersIcon size={14} />}
+      >
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {CYCLE_ORDER.map((id) => {
             const p = BACKGROUNDS[id]
             const active = termBg === id
@@ -259,25 +315,26 @@ export default function GeneralTab({ showToast, onClose }: Props) {
                 type="button"
                 onClick={() => setTermBg(id)}
                 title={`使用「${p.name}」作为终端背景`}
-                className={`cursor-pointer rounded-lg border p-1.5 transition-colors duration-150 ${
+                className={`relative cursor-pointer rounded-xl border p-1.5 text-left transition-colors duration-150 ${
                   active
-                    ? 'border-accent/50 ring-1 ring-accent/30'
-                    : 'border-line hover:border-line-strong'
+                    ? 'border-accent/60 bg-accent-dim/30 ring-2 ring-accent/20'
+                    : 'border-line bg-canvas/40 hover:border-line-strong'
                 }`}
               >
                 <span
-                  className="block h-14 w-full rounded-md border border-line"
+                  className="block h-16 w-full rounded-lg border border-line/80"
                   style={bgStyle(id)}
                 />
-                <span className="mt-1.5 block truncate text-center text-[11px] text-soft">
-                  {p.name}
+                <span className="mt-1.5 flex items-center justify-between gap-1 px-0.5">
+                  <span className="truncate text-[11px] font-medium text-soft">{p.name}</span>
+                  {active && <CheckCircleIcon size={12} className="shrink-0 text-accent" />}
                 </span>
               </button>
             )
           })}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => bgUploadRef.current?.click()}
@@ -320,8 +377,7 @@ export default function GeneralTab({ showToast, onClose }: Props) {
             e.target.value = ''
           }}
         />
-      </div>
-
+      </SettingsCard>
       {/* 修改登录密码弹窗 */}
       {pwdChangeOpen &&
         createPortal(

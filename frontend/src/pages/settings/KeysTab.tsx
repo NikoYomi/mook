@@ -13,6 +13,7 @@ import {
   LoaderIcon,
   ShieldIcon,
 } from '../../components/icons'
+import { SettingsCard, SettingsHeader } from './ui'
 
 interface Props {
   showToast: (msg: string, type?: 'ok' | 'err') => void
@@ -144,14 +145,20 @@ export default function KeysTab({ showToast, active }: Props) {
   const scopes = scopeDefs.length > 0 ? scopeDefs : FALLBACK_SCOPES
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
+      <SettingsHeader
+        title="访问密钥"
+        description="创建访问密钥，供外部 Agent 通过 API 管理你的 VPS"
+        icon={<KeyIcon size={17} />}
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[12px] text-soft">
-          创建访问密钥后，使用密钥以便你的 agents 管理你的 vps。
+        <p className="text-[12px] leading-relaxed text-soft">
+          为不同用途分别创建密钥，便于按需授权与随时撤销
         </p>
         <button
           onClick={() => setNewKeyOpen(true)}
-          className="btn-primary shrink-0 px-4 py-2 text-sm"
+          className="btn-primary shrink-0"
           title="创建一个新的访问密钥"
         >
           <KeyIcon size={15} /> 新建密钥
@@ -159,20 +166,23 @@ export default function KeysTab({ showToast, active }: Props) {
       </div>
 
       {keys.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-line bg-panel-2 p-6 text-center">
-          <p className="text-[13px] text-faint">还没有创建任何密钥</p>
+        <div className="rounded-2xl border border-dashed border-line-strong bg-panel-2/40 px-5 py-8 text-center">
+          <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl border border-line bg-panel text-faint">
+            <KeyIcon size={18} />
+          </span>
+          <p className="mt-3 text-[13px] font-medium text-soft">还没有创建任何密钥</p>
           <p className="mt-1 text-[12px] text-faint">
             点击「新建密钥」开始，创建后请立即复制保存
           </p>
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-2.5">
           {keys.map((k) => {
             const expired = !!k.expires_at && new Date(k.expires_at).getTime() < Date.now()
             const status = k.revoked ? '已撤销' : expired ? '已过期' : '有效'
             const statusCls = k.revoked || expired ? 'text-danger' : 'text-accent'
             return (
-              <li key={k.id} className="rounded-lg border border-line bg-panel-2 p-3.5">
+              <li key={k.id} className="rounded-2xl border border-line bg-panel-2/50 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="flex items-center gap-1.5 text-[13px] font-medium text-ink">
@@ -205,7 +215,7 @@ export default function KeysTab({ showToast, active }: Props) {
                   </div>
                 </div>
 
-                <div className="mt-2 flex flex-wrap gap-1">
+                <div className="mt-2.5 flex flex-wrap gap-1">
                   {k.scopes.length === 0 ? (
                     <span className="text-[11px] text-faint">未授予任何权限</span>
                   ) : (
@@ -226,7 +236,7 @@ export default function KeysTab({ showToast, active }: Props) {
                   )}
                 </div>
 
-                <p className="mt-2 text-[11px] text-faint">
+                <p className="mt-2.5 border-t border-line/60 pt-2 text-[11px] text-faint">
                   创建于 {formatTime(k.created_at)} ·{' '}
                   {k.last_used_at && !k.last_used_at.startsWith('0001')
                     ? `最后使用 ${formatTime(k.last_used_at)}`
@@ -241,16 +251,13 @@ export default function KeysTab({ showToast, active }: Props) {
         </ul>
       )}
 
-      <div className="rounded-lg border border-line bg-panel-2 p-3.5">
-        <p className="flex items-center gap-1.5 text-[13px] font-medium text-ink">
-          <ShieldIcon size={14} className="text-accent" /> 安全提示
-        </p>
-        <ul className="mt-3 space-y-1.5 text-[12px] text-soft">
+      <SettingsCard title="安全提示" icon={<ShieldIcon size={14} />}>
+        <ul className="space-y-1.5 text-[12px] text-soft">
           <li>· 密钥明文只在创建时显示一次，Mook 仅保存其摘要，无法找回</li>
           <li>· 「远程执行」权限等同于用 SSH 登录全部服务器，请按需授予</li>
           <li>· 不再使用的密钥请及时撤销；怀疑泄露时立即撤销并新建</li>
         </ul>
-      </div>
+      </SettingsCard>
 
       {/* 新建访问密钥 */}
       {newKeyOpen &&
