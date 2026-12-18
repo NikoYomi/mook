@@ -1,21 +1,12 @@
 import type { FormEvent } from 'react'
-import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { withBase } from '../api/base'
 import { useAuth } from '../store/auth'
 import { useI18n } from '../utils/i18n'
 import { MIN_PASSWORD_LEN } from '../utils/password'
-import {
-  AlertIcon,
-  CheckCircleIcon,
-  EyeIcon,
-  EyeOffIcon,
-  GithubIcon,
-  LoaderIcon,
-  LockIcon,
-  ShieldIcon,
-} from '../components/icons'
+import { EyeIcon, EyeOffIcon, LoaderIcon, LockIcon, ShieldIcon } from '../components/icons'
+import { Toast, useToast } from '../components/Toast'
 import { APP_VERSION } from '../version'
 
 export default function Login() {
@@ -25,15 +16,8 @@ export default function Login() {
   const [confirm, setConfirm] = useState('')
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [toast, setToast] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null)
-  const toastTimer = useRef<number | undefined>(undefined)
+  const { toast, showToast } = useToast(2000)
   const navigate = useNavigate()
-
-  const showToast = (msg: string, type: 'ok' | 'err' = 'ok') => {
-    setToast({ type, msg })
-    window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(null), 2000)
-  }
 
   useEffect(() => {
     if (!user) init()
@@ -76,24 +60,43 @@ export default function Login() {
   }
 
   return (
-    <div className="flex h-full flex-col bg-canvas">
-      <div className="flex min-h-0 flex-1 items-center justify-center px-4">
-        <div className="w-full max-w-sm">
-          <div className="mb-6 flex flex-col items-center gap-3">
+    <div className="relative flex h-full flex-col overflow-hidden bg-canvas">
+      {/* 背景装饰 */}
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <div className="absolute left-1/2 top-[-260px] h-[520px] w-[820px] max-w-[120vw] -translate-x-1/2 rounded-full bg-accent/10 blur-3xl" />
+        <div
+          className="absolute inset-0 opacity-[0.05]"
+          style={{
+            backgroundImage:
+              'radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0)',
+            backgroundSize: '24px 24px',
+          }}
+        />
+      </div>
+
+      <div className="relative flex min-h-0 flex-1 items-center justify-center px-4 py-10">
+        <div className="w-full max-w-[400px]">
+          <div className="mb-8 flex flex-col items-center gap-4 text-center">
             <img
               src={withBase('/icon.png')}
               alt="Mook"
-              className="h-16 w-16 rounded-2xl object-cover shadow-lg shadow-accent/10"
+              className="h-16 w-16 rounded-2xl object-cover shadow-xl shadow-accent/15 ring-1 ring-line"
               title="Mook"
             />
-            <p className="text-center text-[13px] text-soft">
-              {setupRequired ? '欢迎使用，请先完成初始化' : 'AI 驱动的自托管 SSH 终端'}
-            </p>
+            <div>
+              <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">Mook</h1>
+              <p className="mt-1.5 text-sm text-soft">
+                {setupRequired ? '首次使用 · 请设置管理员密码' : 'AI 驱动的自托管 SSH 终端'}
+              </p>
+            </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="card space-y-3 p-6">
+          <form
+            onSubmit={handleSubmit}
+            className="card space-y-4 p-6 shadow-2xl shadow-black/20 sm:p-7"
+          >
             {setupRequired && (
-              <p className="rounded-lg border border-info/20 bg-info/10 px-3 py-2 text-center text-xs text-info">
+              <p className="rounded-lg border border-info/25 bg-info/10 px-3 py-2.5 text-center text-xs leading-relaxed text-info">
                 首次使用，请设置管理员密码（至少 {MIN_PASSWORD_LEN} 位）
               </p>
             )}
@@ -139,34 +142,13 @@ export default function Login() {
                     onChange={(e) => setConfirm(e.target.value)}
                     placeholder="再次输入密码"
                     className="input py-2.5 pl-9"
+                    autoComplete="new-password"
                   />
                 </div>
               </label>
             )}
 
-            {toast &&
-              createPortal(
-                <div
-                  className="pointer-events-none fixed left-1/2 top-4 z-[80] -translate-x-1/2"
-                  role="status"
-                >
-                  <div
-                    className={`flex max-w-md items-center gap-2 rounded-lg border px-3 py-2 text-[13px] shadow-lg ${
-                      toast.type === 'ok'
-                        ? 'border-accent/25 bg-panel text-accent'
-                        : 'border-danger/25 bg-danger-dim text-danger'
-                    }`}
-                  >
-                    {toast.type === 'ok' ? (
-                      <CheckCircleIcon size={14} className="shrink-0" />
-                    ) : (
-                      <AlertIcon size={14} className="shrink-0" />
-                    )}
-                    <span className="min-w-0 break-all">{toast.msg}</span>
-                  </div>
-                </div>,
-                document.body,
-              )}
+            <Toast toast={toast} />
 
             <button
               type="submit"
@@ -186,37 +168,16 @@ export default function Login() {
             </button>
           </form>
 
-          <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] text-faint">
-            <ShieldIcon size={12} />
+          <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-xs text-faint">
+            <ShieldIcon size={13} />
             会话有效期 6 小时 · 失败 5 次锁定 15 分钟
           </p>
         </div>
       </div>
 
-      {/* 页脚（与服务器 / 终端页一致） */}
-      <footer className="flex shrink-0 items-center justify-center gap-1.5 border-t border-line px-5 py-2.5 text-[11px] text-faint">
-        <span>© 2026</span>
-        <a
-          href="https://github.com/NikoYomi"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="NikoYomi 主页"
-          className="transition-colors duration-150 hover:text-ink"
-        >
-          NikoYomi
-        </a>
-        <span>· Built with AI assistance ·</span>
-        <a
-          href="https://github.com/NikoYomi/mook"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Mook 开源项目地址"
-          className="flex items-center text-soft transition-colors duration-150 hover:text-ink"
-        >
-          <GithubIcon size={13} />
-        </a>
-        <span>v{APP_VERSION}</span>
-      </footer>
+      <p className="relative shrink-0 pb-5 text-center text-[11px] text-faint">
+        Mook v{APP_VERSION} · © 2026 NikoYomi
+      </p>
     </div>
   )
 }

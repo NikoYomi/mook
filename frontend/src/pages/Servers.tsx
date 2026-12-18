@@ -1,17 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Modal from '../components/Modal'
 import ServerForm from '../components/ServerForm'
+import { Skeleton, Toast, useToast } from '../components/Toast'
 import type { Server, ServerInput } from '../api/client'
 import { useServers } from '../store/servers'
 import { useI18n } from '../utils/i18n'
 import { formatDateTime } from '../utils/command'
 import {
-  AlertIcon,
-  CheckCircleIcon,
   ChevronDownIcon,
-  GithubIcon,
   GripVerticalIcon,
   HistoryIcon,
   KeyIcon,
@@ -22,8 +19,8 @@ import {
   ServerIcon,
   TerminalIcon,
   TrashIcon,
+  XIcon,
 } from '../components/icons'
-import { APP_VERSION } from '../version'
 
 export default function Servers() {
   const t = useI18n()
@@ -34,15 +31,8 @@ export default function Servers() {
   const [busy, setBusy] = useState(false)
   const [dragId, setDragId] = useState<number | null>(null)
   const [overId, setOverId] = useState<number | null>(null)
-  const [toast, setToast] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null)
-  const toastTimer = useRef<number | undefined>(undefined)
+  const { toast, showToast } = useToast(2000)
   const navigate = useNavigate()
-
-  const showToast = (msg: string, type: 'ok' | 'err' = 'ok') => {
-    setToast({ type, msg })
-    window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(null), 2000)
-  }
 
   useEffect(() => {
     load()
@@ -131,240 +121,243 @@ export default function Servers() {
   }
 
   const searching = query.trim().length > 0
+  const openCreate = () => {
+    setEditing(undefined)
+    setFormOpen(true)
+  }
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line bg-panel/40 px-5 py-3.5">
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-[15px] font-semibold text-ink">{t('servers')}</h1>
-          <span className="rounded-full border border-line bg-panel-2 px-2 py-0.5 text-[11px] text-soft">
-            {servers.length} 台
-          </span>
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 border-b border-line/70 px-5 py-4 sm:px-6">
+        <div className="min-w-0">
+          <h1 className="font-display text-xl font-semibold tracking-tight text-ink">
+            {t('servers')}
+          </h1>
+          <p className="mt-0.5 text-xs text-soft">
+            {servers.length > 0 ? `共 ${servers.length} 台服务器` : '管理你的 SSH 服务器'}
+          </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <SearchIcon
               size={14}
-              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"
             />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜索名称 / 地址 / 标签…"
-              className="input w-64 py-1.5 pl-8 text-[13px]"
+              className="input h-9 w-56 py-1.5 pl-9 pr-8 text-[13px] sm:w-64"
               aria-label="搜索服务器"
             />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-faint transition-colors hover:text-ink"
+                title="清除搜索"
+                aria-label="清除搜索"
+              >
+                <XIcon size={13} />
+              </button>
+            )}
           </div>
-          <button
-            className="btn-primary"
-            onClick={() => {
-              setEditing(undefined)
-              setFormOpen(true)
-            }}
-            title={t('addServer')}
-          >
+          <button className="btn-primary" onClick={openCreate} title={t('addServer')}>
             <PlusIcon size={15} /> {t('addServer')}
           </button>
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
         {loading ? (
-          <div className="flex h-full items-center justify-center text-sm text-soft">加载中…</div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="rounded-2xl border border-line bg-panel p-4">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-10 w-10 rounded-xl" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-3.5 w-1/2" />
+                    <Skeleton className="h-3 w-3/4" />
+                  </div>
+                </div>
+                <Skeleton className="mt-4 h-3 w-2/3" />
+                <Skeleton className="mt-4 h-9 w-full" />
+              </div>
+            ))}
+          </div>
         ) : filtered.length === 0 ? (
-          <div className="flex h-full items-center justify-center overflow-y-auto p-4">
-            <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-dashed border-line-strong bg-panel/40 px-6 py-10 text-center sm:px-10 sm:py-12">
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-line bg-panel-2 text-faint">
+          <div className="flex h-full items-center justify-center overflow-y-auto py-6">
+            <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-line bg-panel/60 px-6 py-12 text-center shadow-sm shadow-black/10 sm:px-10">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-accent-dim text-accent ring-1 ring-accent/20">
                 <ServerIcon size={26} />
               </span>
               <div className="min-w-0">
-                <p className="text-sm font-medium text-ink">
+                <p className="text-[15px] font-medium text-ink">
                   {servers.length === 0 ? '还没有服务器' : '没有匹配的服务器'}
                 </p>
-                <p className="mt-1 text-xs text-soft">
+                <p className="mt-1.5 text-[13px] text-soft">
                   {servers.length === 0
                     ? '添加你的第一台服务器，开始远程管理'
-                    : '换个关键词试试'}
+                    : '换个关键词试试，或清除搜索条件'}
                 </p>
               </div>
-              {servers.length === 0 && (
-                <button
-                  className="btn-primary shrink-0"
-                  onClick={() => {
-                    setEditing(undefined)
-                    setFormOpen(true)
-                  }}
-                  title={t('addServer')}
-                >
-                  <PlusIcon size={14} /> {t('addServer')}
+              {servers.length === 0 ? (
+                <>
+                  <button className="btn-primary shrink-0" onClick={openCreate} title={t('addServer')}>
+                    <PlusIcon size={14} /> {t('addServer')}
+                  </button>
+                  <p className="text-xs text-faint">支持密码 / 私钥认证 · 凭据加密存储 · 一键连接</p>
+                </>
+              ) : (
+                <button className="btn-ghost shrink-0" onClick={() => setQuery('')}>
+                  清除搜索
                 </button>
               )}
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5">
-            {filtered.map((s) => (
-              <div
-                key={s.id}
-                draggable={!searching}
-                onDragStart={(e) => {
-                  setDragId(s.id)
-                  e.dataTransfer.effectAllowed = 'move'
-                }}
-                onDragOver={(e) => {
-                  if (dragId == null || dragId === s.id) return
-                  e.preventDefault()
-                  e.dataTransfer.dropEffect = 'move'
-                  setOverId(s.id)
-                }}
-                onDrop={(e) => {
-                  e.preventDefault()
-                  void handleDrop(s)
-                }}
-                onDragEnd={() => {
-                  setDragId(null)
-                  setOverId(null)
-                }}
-                className={`group flex flex-col rounded-2xl border bg-panel p-4 transition-colors duration-150 ${
-                  overId === s.id && dragId != null && dragId !== s.id
-                    ? 'border-accent/60 ring-2 ring-accent/30'
-                    : 'border-line hover:border-line-strong'
-                } ${dragId === s.id ? 'opacity-50' : ''} ${searching ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'}`}
-              >
-                <div className="mb-3 flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/15 bg-accent-dim text-accent">
-                      <ServerIcon size={17} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-ink">{s.name}</div>
-                      <div className="truncate font-mono text-[11px] text-faint">
-                        {s.username}@{s.host}:{s.port}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {filtered.map((s) => {
+              const idx = servers.findIndex((x) => x.id === s.id)
+              return (
+                <div
+                  key={s.id}
+                  draggable={!searching}
+                  onDragStart={(e) => {
+                    setDragId(s.id)
+                    e.dataTransfer.effectAllowed = 'move'
+                  }}
+                  onDragOver={(e) => {
+                    if (dragId == null || dragId === s.id) return
+                    e.preventDefault()
+                    e.dataTransfer.dropEffect = 'move'
+                    setOverId(s.id)
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    void handleDrop(s)
+                  }}
+                  onDragEnd={() => {
+                    setDragId(null)
+                    setOverId(null)
+                  }}
+                  className={`group flex flex-col rounded-2xl border bg-panel p-4 transition-all duration-200 ${
+                    overId === s.id && dragId != null && dragId !== s.id
+                      ? 'border-accent/60 ring-2 ring-accent/30'
+                      : 'border-line hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lg hover:shadow-black/20'
+                  } ${dragId === s.id ? 'opacity-50' : ''} ${searching ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-dim text-accent ring-1 ring-accent/15">
+                        <ServerIcon size={18} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold text-ink">{s.name}</div>
+                        <div className="truncate font-mono text-[11px] text-faint">
+                          {s.username}@{s.host}:{s.port}
+                        </div>
                       </div>
                     </div>
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      {!searching && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void moveServer(s.id, -1)}
+                            disabled={idx === 0}
+                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-faint transition-colors duration-150 hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
+                            title="上移"
+                            aria-label={`上移 ${s.name}`}
+                          >
+                            <ChevronDownIcon size={14} className="rotate-180" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void moveServer(s.id, 1)}
+                            disabled={idx === servers.length - 1}
+                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-faint transition-colors duration-150 hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
+                            title="下移"
+                            aria-label={`下移 ${s.name}`}
+                          >
+                            <ChevronDownIcon size={14} />
+                          </button>
+                          <span
+                            className="flex h-7 w-7 shrink-0 cursor-grab items-center justify-center rounded-md text-faint transition-colors duration-150 hover:bg-panel-2 hover:text-ink active:cursor-grabbing"
+                            title="按住拖动排序"
+                            aria-label={`拖动排序 ${s.name}`}
+                          >
+                            <GripVerticalIcon size={14} />
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
+
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-1.5 text-xs text-faint">
+                      <HistoryIcon size={12} className="shrink-0" />
+                      <span className="truncate">
+                        <span className={s.last_connected_at ? 'text-soft' : ''}>
+                          {s.last_connected_at ? formatDateTime(s.last_connected_at) : '从未连接'}
+                        </span>
+                      </span>
+                    </span>
                     <span
-                      className={`flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] ${
-                        s.auth_type === 'key'
-                          ? 'border-info/25 bg-info/10 text-info'
-                          : 'border-warn/25 bg-warn/10 text-warn'
-                      }`}
+                      className="flex shrink-0 items-center gap-1 rounded-full border border-line bg-panel-2 px-2 py-0.5 text-[11px] text-soft"
+                      title={s.auth_type === 'key' ? '私钥认证' : '密码认证'}
                     >
                       {s.auth_type === 'key' ? <KeyIcon size={11} /> : <LockIcon size={11} />}
                       {s.auth_type === 'key' ? '私钥' : '密码'}
                     </span>
-                    {!searching && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => void moveServer(s.id, -1)}
-                          disabled={servers.findIndex((x) => x.id === s.id) === 0}
-                          className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint transition-colors duration-150 hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
-                          title="上移"
-                          aria-label={`上移 ${s.name}`}
-                        >
-                          <ChevronDownIcon size={14} className="rotate-180" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void moveServer(s.id, 1)}
-                          disabled={servers.findIndex((x) => x.id === s.id) === servers.length - 1}
-                          className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint transition-colors duration-150 hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
-                          title="下移"
-                          aria-label={`下移 ${s.name}`}
-                        >
-                          <ChevronDownIcon size={14} />
-                        </button>
-                        <span
-                          className="flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md text-faint transition-colors duration-150 hover:bg-panel-2 hover:text-ink active:cursor-grabbing"
-                          title="按住拖动排序"
-                          aria-label={`拖动排序 ${s.name}`}
-                        >
-                          <GripVerticalIcon size={14} />
+                  </div>
+
+                  {s.tags.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-1">
+                      {s.tags.map((tag) => (
+                        <span key={tag} className="chip text-faint">
+                          {tag}
                         </span>
-                      </>
-                    )}
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="mt-auto flex gap-2 pt-4">
+                    <button
+                      className="btn-primary flex-1"
+                      onClick={() => navigate(`/terminal/${s.id}`)}
+                      title={`连接 ${s.name}`}
+                    >
+                      <TerminalIcon size={14} /> {t('connect')}
+                    </button>
+                    <button
+                      className="icon-btn border border-line"
+                      onClick={() => {
+                        setEditing(s)
+                        setFormOpen(true)
+                      }}
+                      title="编辑"
+                      aria-label={`编辑 ${s.name}`}
+                    >
+                      <PencilIcon size={14} />
+                    </button>
+                    <button
+                      className="icon-btn border border-line hover:border-danger/40 hover:bg-danger-dim hover:text-danger"
+                      onClick={() => handleDelete(s)}
+                      title="删除"
+                      aria-label={`删除 ${s.name}`}
+                    >
+                      <TrashIcon size={14} />
+                    </button>
                   </div>
                 </div>
-
-                <div className="mb-3 flex shrink-0 items-center gap-1.5 text-[11px] text-faint">
-                  <HistoryIcon size={12} className="shrink-0" />
-                  <span className="truncate">
-                    上次连接：
-                    <span className={s.last_connected_at ? 'text-soft' : ''}>
-                      {s.last_connected_at ? formatDateTime(s.last_connected_at) : '从未连接'}
-                    </span>
-                  </span>
-                </div>
-
-                {s.tags.length > 0 && (
-                  <div className="mb-3 flex flex-wrap gap-1">
-                    {s.tags.map((t) => (
-                      <span key={t} className="chip text-faint">
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                <div className="mt-auto flex gap-2 pt-1">
-                  <button
-                    className="btn-primary flex-1"
-                    onClick={() => navigate(`/terminal/${s.id}`)}
-                    title={`连接 ${s.name}`}
-                  >
-                    <TerminalIcon size={14} /> {t('connect')}
-                  </button>
-                  <button
-                    className="btn-ghost px-2.5"
-                    onClick={() => {
-                      setEditing(s)
-                      setFormOpen(true)
-                    }}
-                    title="编辑"
-                    aria-label={`编辑 ${s.name}`}
-                  >
-                    <PencilIcon size={14} />
-                  </button>
-                  <button
-                    className="btn-danger px-2.5"
-                    onClick={() => handleDelete(s)}
-                    title="删除"
-                    aria-label={`删除 ${s.name}`}
-                  >
-                    <TrashIcon size={14} />
-                  </button>
-                </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>
 
-      <footer className="flex shrink-0 items-center justify-center gap-1.5 border-t border-line px-5 py-2.5 text-[11px] text-faint">
-        <span>© 2026</span>
-        <a
-          href="https://github.com/NikoYomi"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="NikoYomi 主页"
-          className="transition-colors duration-150 hover:text-ink"
-        >
-          NikoYomi
-        </a>
-        <span>· Built with AI assistance ·</span>
-        <a
-          href="https://github.com/NikoYomi/mook"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Mook 开源项目地址"
-          className="flex items-center text-soft transition-colors duration-150 hover:text-ink"
-        >
-          <GithubIcon size={13} />
-        </a>
-        <span>v{APP_VERSION}</span>
-      </footer>
+      <Toast toast={toast} />
 
       <Modal
         open={formOpen}
@@ -385,27 +378,6 @@ export default function Servers() {
           }}
         />
       </Modal>
-
-      {toast &&
-        createPortal(
-          <div className="pointer-events-none fixed left-1/2 top-4 z-[80] -translate-x-1/2">
-            <div
-              className={`flex max-w-md items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px] shadow-xl shadow-black/40 backdrop-blur ${
-                toast.type === 'ok'
-                  ? 'border-accent/25 bg-panel/95 text-ink'
-                  : 'border-danger/30 bg-danger-dim/95 text-danger'
-              }`}
-            >
-              {toast.type === 'ok' ? (
-                <CheckCircleIcon size={15} className="shrink-0 text-accent" />
-              ) : (
-                <AlertIcon size={15} className="shrink-0 text-danger" />
-              )}
-              <span className="min-w-0 break-all">{toast.msg}</span>
-            </div>
-          </div>,
-          document.body
-        )}
     </div>
   )
 }

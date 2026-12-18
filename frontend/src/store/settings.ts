@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { TermBgId } from '../terminal/backgrounds'
 
-export type ThemeMode = 'dark' | 'light' | 'system'
+export type ThemeMode = 'dark' | 'light' | 'claude' | 'system'
 
 interface SettingsState {
   theme: ThemeMode
@@ -34,7 +34,7 @@ export const useSettings = create<SettingsState>()(
   ),
 )
 
-export function resolveTheme(theme: ThemeMode): 'dark' | 'light' {
+export function resolveTheme(theme: ThemeMode): 'dark' | 'light' | 'claude' {
   if (theme === 'system') {
     return typeof window !== 'undefined' &&
       window.matchMedia('(prefers-color-scheme: light)').matches
@@ -47,5 +47,5 @@ export function resolveTheme(theme: ThemeMode): 'dark' | 'light' {
 export function applyTheme(theme: ThemeMode) {
   const resolved = resolveTheme(theme)
   document.documentElement.dataset.theme = resolved
-  document.documentElement.style.colorScheme = resolved
+  document.documentElement.style.colorScheme = resolved === 'dark' ? 'dark' : 'light'
 }

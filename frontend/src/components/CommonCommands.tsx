@@ -62,7 +62,7 @@ export default function CommonCommands({ onRun }: Props) {
             setEditing(null)
             setFormOpen(true)
           }}
-          className="btn-primary px-2.5 py-1.5"
+          className="btn-primary px-2.5"
           title="添加常用命令"
           aria-label="添加常用命令"
         >
@@ -96,8 +96,8 @@ export default function CommonCommands({ onRun }: Props) {
           filtered.map((c) => (
             <div
               key={c.id}
-              className={`group rounded-xl border bg-panel-2 p-2.5 transition-colors duration-150 hover:border-line-strong ${
-                c.pinned ? 'border-accent/30' : 'border-line'
+              className={`group rounded-xl border bg-panel-2/70 p-2.5 transition-colors duration-150 hover:border-line-strong hover:bg-panel-2 ${
+                c.pinned ? 'border-accent/35' : 'border-line'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -109,15 +109,16 @@ export default function CommonCommands({ onRun }: Props) {
                   )}
                   <span className="truncate text-[13px] font-medium text-ink">{c.name}</span>
                 </div>
-                <div className="flex shrink-0 items-center gap-0.5 sm:opacity-0 sm:transition-opacity sm:duration-150 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                <div className="flex shrink-0 items-center gap-0.5">
                   <button
                     onClick={() => handleRun(c)}
-                    className="icon-btn h-6 w-6 hover:text-accent"
+                    className="mr-0.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg bg-accent-dim text-accent transition-colors duration-150 hover:bg-accent/20"
                     title="在终端中运行"
                     aria-label={`运行 ${c.name}`}
                   >
-                    <PlayIcon size={13} />
+                    <PlayIcon size={12} />
                   </button>
+                  <div className="flex items-center gap-0.5 sm:opacity-0 sm:transition-opacity sm:duration-150 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                   <button
                     onClick={() => togglePin(c.id)}
                     className={`icon-btn h-6 w-6 ${c.pinned ? 'text-accent' : 'hover:text-accent'}`}
@@ -145,10 +146,11 @@ export default function CommonCommands({ onRun }: Props) {
                   >
                     <TrashIcon size={13} />
                   </button>
+                  </div>
                 </div>
               </div>
               <div className="mt-1.5 flex items-center gap-2">
-                <code className="min-w-0 flex-1 truncate rounded-md border border-line/70 bg-canvas/70 px-2 py-1 font-mono text-[11px] text-accent-bright/90">
+                <code className="min-w-0 flex-1 truncate rounded-md border border-line/70 bg-canvas/70 px-2 py-1 font-mono text-[12px] text-accent-bright/90">
                   {c.command}
                 </code>
                 {c.category && (

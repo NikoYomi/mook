@@ -178,10 +178,10 @@ function CodeBlock({ lang, content, onSend }: { lang: string; content: string; o
       className="group my-1.5 cursor-pointer overflow-hidden rounded-lg border border-accent/30 bg-accent-dim/60 transition-colors duration-150 hover:border-accent/50 hover:bg-accent/10"
     >
       <div className="flex items-center justify-between border-b border-accent/20 px-2.5 py-1">
-        <span className="text-[10px] font-medium uppercase tracking-wide text-accent-bright">
+        <span className="text-[11px] font-medium uppercase tracking-wide text-accent-bright">
           {lang || '命令'}
         </span>
-        <span className="inline-flex items-center gap-1 text-[10px] text-accent-bright opacity-60 transition-opacity duration-150 group-hover:opacity-100">
+        <span className="inline-flex items-center gap-1 text-[11px] text-accent-bright opacity-60 transition-opacity duration-150 group-hover:opacity-100">
           <SendIcon size={11} />
           点击发送到终端
         </span>

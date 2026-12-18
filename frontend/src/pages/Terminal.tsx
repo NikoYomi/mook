@@ -6,15 +6,13 @@ import CommonCommands from '../components/CommonCommands'
 import ServerInfo from '../components/ServerInfo'
 import FileManager from '../components/FileManager'
 import TerminalTab from '../terminal/TerminalTab'
+import { Toast, useToast } from '../components/Toast'
 import { useServers } from '../store/servers'
 import { useAiPanel } from '../store/aiPanel'
 import { useI18n } from '../utils/i18n'
 import {
-  AlertIcon,
-  CheckCircleIcon,
   CommandIcon,
   FolderOpenIcon,
-  GithubIcon,
   PanelLeftIcon,
   PanelRightIcon,
   PlusIcon,
@@ -23,7 +21,6 @@ import {
   TerminalIcon,
   XIcon,
 } from '../components/icons'
-import { APP_VERSION } from '../version'
 
 interface TabInfo {
   key: number
@@ -63,21 +60,18 @@ export default function Terminal({ serverId }: { serverId?: string }) {
     }
   })
   const [pickerOpen, setPickerOpen] = useState(false)
-  // 移动端（<md）默认收起左右侧栏，避免挤占终端区域
-  const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
-  // 左侧栏：默认打开，显示服务器信息 / 文件管理
-  const [leftOpen, setLeftOpen] = useState(!isMobile)
+  // 响应式默认值：窄屏默认收起侧栏；宽屏（≥1440）左右侧栏都打开，中屏只开右侧
+  const winW = typeof window !== 'undefined' ? window.innerWidth : 1440
+  const [leftOpen, setLeftOpen] = useState(winW >= 1440)
   const [leftTab, setLeftTab] = useState<'info' | 'files'>('info')
-  // 右侧栏：默认打开并显示「常用命令」
-  const [sideOpen, setSideOpen] = useState(!isMobile)
+  const [sideOpen, setSideOpen] = useState(winW >= 1024)
   const [sideTab, setSideTab] = useState<'commands' | 'ai'>('commands')
-  const [toast, setToast] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null)
+  const { toast, showToast } = useToast(2600)
 
   // 从持久化标签的最大 key 之后开始分配，避免刷新恢复后与已有 key 冲突
   const keyRef = useRef<number>(Math.max(0, ...tabs.map((t) => t.key)) + 1)
   const tabsRef = useRef(tabs)
   const execRef = useRef<Map<number, (cmd: string) => boolean>>(new Map())
-  const toastTimer = useRef<number | undefined>(undefined)
 
   useEffect(() => {
     tabsRef.current = tabs
@@ -103,11 +97,6 @@ export default function Terminal({ serverId }: { serverId?: string }) {
     }
   }, [active])
 
-  const showToast = useCallback((msg: string, type: 'ok' | 'err' = 'ok') => {
-    setToast({ type, msg })
-    window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(null), 2600)
-  }, [])
   const handleInfoError = useCallback((msg: string) => showToast(msg, 'err'), [showToast])
 
   const openTab = useCallback((sid: number, name: string) => {
@@ -190,33 +179,110 @@ export default function Terminal({ serverId }: { serverId?: string }) {
 
   const activeTab = tabs[active]
   const activeServerId = activeTab ? activeTab.serverId : null
+  const sidePanel = (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 items-center gap-1 border-b border-line px-2 py-2">
+        <button
+          onClick={() => setLeftTab('info')}
+          title={t('serverInfo')}
+          className={`flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors duration-150 ${
+            leftTab === 'info'
+              ? 'bg-raise text-ink'
+              : 'text-soft hover:bg-panel-2 hover:text-ink'
+          }`}
+        >
+          <ServerIcon size={13} className={leftTab === 'info' ? 'text-accent' : 'text-faint'} />
+          {t('serverInfo')}
+        </button>
+        <button
+          onClick={() => setLeftTab('files')}
+          title={t('fileManager')}
+          className={`flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors duration-150 ${
+            leftTab === 'files'
+              ? 'bg-raise text-ink'
+              : 'text-soft hover:bg-panel-2 hover:text-ink'
+          }`}
+        >
+          <FolderOpenIcon size={13} className={leftTab === 'files' ? 'text-accent' : 'text-faint'} />
+          {t('fileManager')}
+        </button>
+      </div>
+      <div className="min-h-0 flex-1">
+        {leftTab === 'info' ? (
+          <ServerInfo serverId={activeServerId} onError={handleInfoError} />
+        ) : (
+          <FileManager serverId={activeServerId} />
+        )}
+      </div>
+    </div>
+  )
+  const rightPanel = (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 items-center gap-1 border-b border-line px-2 py-2">
+        <button
+          onClick={() => setSideTab('commands')}
+          title={t('commonCommands')}
+          className={`flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors duration-150 ${
+            sideTab === 'commands'
+              ? 'bg-raise text-ink'
+              : 'text-soft hover:bg-panel-2 hover:text-ink'
+          }`}
+        >
+          <CommandIcon size={13} className={sideTab === 'commands' ? 'text-accent' : 'text-faint'} />
+          {t('commonCommands')}
+        </button>
+        <button
+          onClick={() => setSideTab('ai')}
+          title={t('aiAssistant')}
+          className={`flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors duration-150 ${
+            sideTab === 'ai' ? 'bg-raise text-ink' : 'text-soft hover:bg-panel-2 hover:text-ink'
+          }`}
+        >
+          <SparklesIcon size={13} className={sideTab === 'ai' ? 'text-accent' : 'text-faint'} />
+          {t('aiAssistant')}
+        </button>
+      </div>
+      <div className="min-h-0 flex-1">
+        {sideTab === 'commands' ? (
+          <CommonCommands onRun={runCommand} />
+        ) : (
+          <AiPanel onRun={runCommand} ownerKey={activeTab?.key ?? null} />
+        )}
+      </div>
+    </div>
+  )
 
   return (
     <div className="flex h-full flex-col bg-canvas">
       {/* 标签栏 */}
-      <div className="flex h-10 shrink-0 items-stretch border-b border-line bg-panel/90">
-        <div className="flex shrink-0 items-center border-r border-line px-1.5">
+      <div className="flex h-11 shrink-0 items-stretch border-b border-line/80 bg-panel/50">
+        <div className="flex shrink-0 items-center border-r border-line px-2">
           <button
             onClick={() => setLeftOpen((v) => !v)}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors duration-150 ${
-              leftOpen ? 'bg-raise text-accent' : 'text-soft hover:bg-panel-2 hover:text-ink'
-            }`}
+            className={`icon-btn h-8 w-8 ${leftOpen ? 'bg-raise text-accent' : ''}`}
             title={leftOpen ? '收起左侧栏（服务器信息 / 文件）' : '展开左侧栏（服务器信息 / 文件）'}
+            aria-label={leftOpen ? '收起左侧栏' : '展开左侧栏'}
           >
             <PanelLeftIcon size={15} />
           </button>
         </div>
 
-        <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto" role="tablist" aria-label="终端标签">
-          {tabs.map((t, i) => (
+        <div
+          className="flex min-w-0 flex-1 items-stretch overflow-x-auto"
+          role="tablist"
+          aria-label="终端标签"
+        >
+          {tabs.map((tab, i) => (
             <div
-              key={t.key}
+              key={tab.key}
               onClick={() => setActive(i)}
               onKeyDown={(e) => {
                 // 忽略来自标签内关闭按钮等子元素的按键事件
                 if (e.target !== e.currentTarget) return
                 const list = e.currentTarget.parentElement
-                const tabEls = list ? Array.from(list.querySelectorAll<HTMLElement>('[role="tab"]')) : []
+                const tabEls = list
+                  ? Array.from(list.querySelectorAll<HTMLElement>('[role="tab"]'))
+                  : []
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault()
                   setActive(i)
@@ -237,20 +303,20 @@ export default function Terminal({ serverId }: { serverId?: string }) {
               aria-selected={i === active}
               className={`group flex shrink-0 cursor-pointer items-center gap-2 border-r border-line px-3.5 text-[13px] transition-colors duration-150 ${
                 i === active
-                  ? 'border-t-2 border-t-accent bg-canvas text-ink'
+                  ? 'bg-canvas text-ink shadow-[inset_0_-2px_0_0_var(--color-accent)]'
                   : 'text-soft hover:bg-panel-2 hover:text-ink'
               }`}
             >
               <TerminalIcon size={13} className={i === active ? 'text-accent' : 'text-faint'} />
-              <span className="max-w-[10rem] truncate">{t.name}</span>
+              <span className="max-w-[10rem] truncate">{tab.name}</span>
               <button
                 onClick={(e) => {
                   e.stopPropagation()
-                  closeTab(t.key)
+                  closeTab(tab.key)
                 }}
                 className="rounded p-0.5 text-faint transition-colors duration-150 hover:bg-raise hover:text-ink"
                 title="关闭标签"
-                aria-label={`关闭 ${t.name}`}
+                aria-label={`关闭 ${tab.name}`}
               >
                 <XIcon size={13} />
               </button>
@@ -258,23 +324,23 @@ export default function Terminal({ serverId }: { serverId?: string }) {
           ))}
           <button
             onClick={() => setPickerOpen(true)}
-            className="flex shrink-0 cursor-pointer items-center gap-1 px-3.5 text-[13px] text-soft transition-colors duration-150 hover:bg-panel-2 hover:text-ink"
-            title="打开新的终端"
+            className="flex shrink-0 cursor-pointer items-center gap-1.5 px-3.5 text-[13px] text-soft transition-colors duration-150 hover:bg-panel-2 hover:text-ink"
+            title="新建终端"
           >
             <PlusIcon size={14} />
+            <span className="hidden sm:inline">新建终端</span>
           </button>
           {tabs.length === 0 && (
             <span className="flex items-center px-3 text-xs text-faint">{t('noTerminals')}</span>
           )}
         </div>
 
-        <div className="flex shrink-0 items-center border-l border-line px-1.5">
+        <div className="flex shrink-0 items-center border-l border-line px-2">
           <button
             onClick={() => setSideOpen((v) => !v)}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors duration-150 ${
-              sideOpen ? 'bg-raise text-accent' : 'text-soft hover:bg-panel-2 hover:text-ink'
-            }`}
+            className={`icon-btn h-8 w-8 ${sideOpen ? 'bg-raise text-accent' : ''}`}
             title={sideOpen ? '收起右侧栏（常用命令 / AI）' : '展开右侧栏（常用命令 / AI）'}
+            aria-label={sideOpen ? '收起右侧栏' : '展开右侧栏'}
           >
             <PanelRightIcon size={15} />
           </button>
@@ -295,48 +361,16 @@ export default function Terminal({ serverId }: { serverId?: string }) {
         )}
         {/* 左侧栏：服务器信息 + 文件管理 */}
         {leftOpen && (
-          <aside className="absolute inset-y-0 left-0 z-30 flex w-72 max-w-[85vw] shrink-0 flex-col border-r border-line bg-panel md:static md:z-auto md:max-w-none">
-            <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-line p-2">
-              <button
-                onClick={() => setLeftTab('info')}
-                title={t('serverInfo')}
-                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors duration-150 ${
-                  leftTab === 'info'
-                    ? 'bg-accent-dim text-accent-bright'
-                    : 'text-soft hover:bg-panel-2 hover:text-ink'
-                }`}
-              >
-                <ServerIcon size={13} />
-                {t('serverInfo')}
-              </button>
-              <button
-                onClick={() => setLeftTab('files')}
-                title={t('fileManager')}
-                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors duration-150 ${
-                  leftTab === 'files'
-                    ? 'bg-accent-dim text-accent-bright'
-                    : 'text-soft hover:bg-panel-2 hover:text-ink'
-                }`}
-              >
-                <FolderOpenIcon size={13} />
-                {t('fileManager')}
-              </button>
-            </div>
-            <div className="min-h-0 flex-1">
-              {leftTab === 'info' ? (
-                <ServerInfo serverId={activeServerId} onError={handleInfoError} />
-              ) : (
-                <FileManager serverId={activeServerId} />
-              )}
-            </div>
+          <aside className="absolute inset-y-0 left-0 z-30 flex w-64 max-w-[85vw] shrink-0 flex-col border-r border-line bg-panel/80 md:static md:z-auto md:max-w-none">
+            {sidePanel}
           </aside>
         )}
 
         <div className="min-w-0 flex-1">
           {tabs.length === 0 ? (
             <div className="flex h-full min-w-0 items-center justify-center overflow-y-auto p-4">
-              <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-dashed border-line-strong bg-panel/40 px-6 py-10 text-center sm:px-10 sm:py-12">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-accent/20 bg-accent-dim text-accent">
+              <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-line bg-panel/60 px-6 py-10 text-center sm:px-10 sm:py-12">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-accent-dim text-accent ring-1 ring-accent/20">
                   <TerminalIcon size={26} />
                 </span>
                 <div className="min-w-0">
@@ -353,12 +387,12 @@ export default function Terminal({ serverId }: { serverId?: string }) {
             </div>
           ) : (
             // 所有标签页常驻挂载，切换时仅通过 CSS 显隐，保证 SSH 会话与历史记录不丢失
-            tabs.map((t, i) => (
-              <div key={t.key} className={i === active ? 'h-full' : 'hidden'}>
+            tabs.map((tab, i) => (
+              <div key={tab.key} className={i === active ? 'h-full' : 'hidden'}>
                 <TerminalTab
-                  tabKey={t.key}
-                  serverId={t.serverId}
-                  serverName={t.name}
+                  tabKey={tab.key}
+                  serverId={tab.serverId}
+                  serverName={tab.name}
                   registerExec={registerExec}
                   unregisterExec={unregisterExec}
                   onDisconnect={onDisconnect}
@@ -370,40 +404,8 @@ export default function Terminal({ serverId }: { serverId?: string }) {
 
         {/* 右侧栏：常用命令（默认）+ AI 助手 */}
         {sideOpen && (
-          <aside className="absolute inset-y-0 right-0 z-30 flex w-[20rem] max-w-[85vw] shrink-0 flex-col border-l border-line bg-panel md:static md:z-auto md:max-w-none">
-            <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-line p-2">
-              <button
-                onClick={() => setSideTab('commands')}
-                title={t('commonCommands')}
-                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors duration-150 ${
-                  sideTab === 'commands'
-                    ? 'bg-accent-dim text-accent-bright'
-                    : 'text-soft hover:bg-panel-2 hover:text-ink'
-                }`}
-              >
-                <CommandIcon size={13} />
-                {t('commonCommands')}
-              </button>
-              <button
-                onClick={() => setSideTab('ai')}
-                title={t('aiAssistant')}
-                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors duration-150 ${
-                  sideTab === 'ai'
-                    ? 'bg-accent-dim text-accent-bright'
-                    : 'text-soft hover:bg-panel-2 hover:text-ink'
-                }`}
-              >
-                <SparklesIcon size={13} />
-                {t('aiAssistant')}
-              </button>
-            </div>
-            <div className="min-h-0 flex-1">
-              {sideTab === 'commands' ? (
-                <CommonCommands onRun={runCommand} />
-              ) : (
-                <AiPanel onRun={runCommand} ownerKey={activeTab?.key ?? null} />
-              )}
-            </div>
+          <aside className="absolute inset-y-0 right-0 z-30 flex w-72 max-w-[85vw] shrink-0 flex-col border-l border-line bg-panel/80 md:static md:z-auto md:max-w-none">
+            {rightPanel}
           </aside>
         )}
       </div>
@@ -423,7 +425,7 @@ export default function Terminal({ serverId }: { serverId?: string }) {
             </div>
           )}
           {servers.map((s) => {
-            const opened = tabs.some((t) => t.serverId === s.id)
+            const opened = tabs.some((tab) => tab.serverId === s.id)
             return (
               <button
                 key={s.id}
@@ -448,50 +450,7 @@ export default function Terminal({ serverId }: { serverId?: string }) {
         </div>
       </Modal>
 
-      {/* Toast */}
-      {toast && (
-        <div className="pointer-events-none fixed left-1/2 top-4 z-[70] -translate-x-1/2" role="status">
-          <div
-            className={`flex max-w-md items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px] shadow-xl shadow-black/40 backdrop-blur ${
-              toast.type === 'ok'
-                ? 'border-accent/25 bg-panel/95 text-ink'
-                : 'border-danger/30 bg-danger-dim/95 text-danger'
-            }`}
-          >
-            {toast.type === 'ok' ? (
-              <CheckCircleIcon size={15} className="shrink-0 text-accent" />
-            ) : (
-              <AlertIcon size={15} className="shrink-0 text-danger" />
-            )}
-            <span className="min-w-0 break-all">{toast.msg}</span>
-          </div>
-        </div>
-      )}
-
-      {/* 页脚（与服务器页一致） */}
-      <footer className="flex shrink-0 items-center justify-center gap-1.5 border-t border-line px-5 py-2.5 text-[11px] text-faint">
-        <span>© 2026</span>
-        <a
-          href="https://github.com/NikoYomi"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="NikoYomi 主页"
-          className="transition-colors duration-150 hover:text-ink"
-        >
-          NikoYomi
-        </a>
-        <span>· Built with AI assistance ·</span>
-        <a
-          href="https://github.com/NikoYomi/mook"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Mook 开源项目地址"
-          className="flex items-center text-soft transition-colors duration-150 hover:text-ink"
-        >
-          <GithubIcon size={13} />
-        </a>
-        <span>v{APP_VERSION}</span>
-      </footer>
+      <Toast toast={toast} />
     </div>
   )
 }

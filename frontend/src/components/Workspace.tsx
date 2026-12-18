@@ -7,11 +7,8 @@ import { useCommands } from '../store/commands'
 import { useI18n } from '../utils/i18n'
 import Servers from '../pages/Servers'
 import type { SettingsTab } from '../pages/Settings'
-
-// 按需加载重型页面/弹窗：首屏（服务器页）不加载 xterm 与设置代码
-const Terminal = lazy(() => import('../pages/Terminal'))
-const SettingsModal = lazy(() => import('../pages/Settings'))
 import { friendlyModelName } from '../utils/command'
+import { APP_VERSION } from '../version'
 import {
   ChevronDownIcon,
   LogOutIcon,
@@ -22,6 +19,10 @@ import {
   ZapIcon,
 } from './icons'
 import type { IconProps } from './icons'
+
+// 按需加载重型页面/弹窗：首屏（服务器页）不加载 xterm 与设置代码
+const Terminal = lazy(() => import('../pages/Terminal'))
+const SettingsModal = lazy(() => import('../pages/Settings'))
 
 type View = 'terminal' | 'servers'
 
@@ -37,7 +38,6 @@ interface NavItem {
   icon: ComponentType<IconProps>
 }
 
-// 导航顺序：服务器、终端（设置移到右上角）
 function navItems(t: (k: string) => string): NavItem[] {
   return [
     { key: 'servers', label: t('servers'), to: '/', icon: ServerIcon },
@@ -53,14 +53,20 @@ function AiBadge({ onOpen }: { onOpen: () => void }) {
     <button
       onClick={onOpen}
       title={validated ? '点击配置 / 修改 AI 密钥' : '尚未启用，点击去设置 AI 密钥'}
-      className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors duration-150 ${
+      className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs transition-colors duration-150 ${
         validated
           ? 'border-accent/25 bg-accent-dim text-accent-bright hover:bg-accent/20'
-          : 'border-line bg-panel-2 text-faint hover:border-line-strong hover:text-soft'
+          : 'border-line bg-panel-2/60 text-faint hover:border-line-strong hover:text-soft'
       }`}
     >
-      <ZapIcon size={12} />
-      {validated ? `AI终端：${friendlyModelName(settings?.model ?? '')}` : 'AI终端：未启用'}
+      <span
+        className={`h-1.5 w-1.5 shrink-0 rounded-full ${validated ? 'bg-accent' : 'bg-faint/60'}`}
+        aria-hidden="true"
+      />
+      <ZapIcon size={12} className="hidden sm:block" />
+      <span className="max-w-[10rem] truncate">
+        {validated ? `AI · ${friendlyModelName(settings?.model ?? '')}` : 'AI 未启用'}
+      </span>
     </button>
   )
 }
@@ -118,9 +124,25 @@ export default function Workspace() {
       >
         跳到主要内容
       </a>
-      <header className="flex h-12 shrink-0 items-center justify-between border-b border-line bg-panel/90 px-3">
-        <div className="flex min-w-0 items-center gap-1">
-          <nav className="flex items-center gap-0.5">
+      <header className="glass flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line/80 px-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <button
+            onClick={() => navigate('/')}
+            title="Mook"
+            className="flex cursor-pointer items-center gap-2.5 rounded-lg pr-1 transition-opacity duration-150 hover:opacity-85"
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent-dim text-accent ring-1 ring-accent/20">
+              <TerminalIcon size={17} />
+            </span>
+            <span className="font-display hidden text-[17px] font-semibold tracking-tight text-ink sm:inline">
+              Mook
+            </span>
+          </button>
+
+          <nav
+            className="flex items-center gap-0.5 rounded-xl border border-line bg-panel-2/70 p-1"
+            aria-label="主导航"
+          >
             {navItems(t).map((item) => {
               const active = view === item.key
               const Icon = item.icon
@@ -130,13 +152,13 @@ export default function Workspace() {
                   onClick={() => navigate(item.to)}
                   aria-current={active ? 'page' : undefined}
                   title={item.label}
-                  className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] transition-colors duration-150 ${
+                  className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-colors duration-150 ${
                     active
-                      ? 'bg-raise text-ink'
-                      : 'text-soft hover:bg-panel-2 hover:text-ink'
+                      ? 'bg-panel text-ink shadow-sm shadow-black/20'
+                      : 'text-soft hover:text-ink'
                   }`}
                 >
-                  <Icon size={15} />
+                  <Icon size={15} className={active ? 'text-accent' : 'text-faint'} />
                   <span className="hidden sm:inline">{item.label}</span>
                 </button>
               )
@@ -155,15 +177,17 @@ export default function Workspace() {
           <div className="relative" ref={menuRef}>
             <button
               onClick={() => setMenuOpen((v) => !v)}
-              className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] transition-colors duration-150 ${
-                menuOpen ? 'bg-raise text-ink' : 'text-soft hover:bg-panel-2 hover:text-ink'
+              className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2 text-[13px] transition-colors duration-150 ${
+                menuOpen
+                  ? 'border-line-strong bg-raise text-ink'
+                  : 'border-line bg-panel-2/60 text-soft hover:border-line-strong hover:text-ink'
               }`}
               title="账户"
               aria-haspopup="menu"
               aria-expanded={menuOpen}
             >
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-dim text-accent">
-                <UserIcon size={13} />
+                <UserIcon size={12} />
               </span>
               <span className="hidden max-w-[8rem] truncate sm:inline">{user}</span>
               <ChevronDownIcon
@@ -174,34 +198,39 @@ export default function Workspace() {
             {menuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-[calc(100%+6px)] z-50 min-w-[11rem] whitespace-nowrap rounded-xl border border-line bg-panel shadow-2xl shadow-black/50"
+                className="absolute right-0 top-[calc(100%+8px)] z-50 min-w-[12rem] overflow-hidden whitespace-nowrap rounded-xl border border-line bg-panel shadow-2xl shadow-black/50"
               >
-                <div className="border-b border-line px-3 py-2.5">
+                <div className="border-b border-line px-3.5 py-3">
                   <div className="truncate text-[13px] font-medium text-ink">{user}</div>
-                  <div className="mt-0.5 text-[11px] text-faint">{t('admin')}</div>
+                  <div className="mt-0.5 text-xs text-faint">{t('admin')}</div>
                 </div>
-                <button
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false)
-                    setSettingsTab('general')
-                    setSettingsOpen(true)
-                  }}
-                  title={t('settings')}
-                  className="flex w-full cursor-pointer items-center gap-2 border-b border-line px-3 py-2.5 text-left text-[13px] text-soft transition-colors duration-150 hover:bg-panel-2 hover:text-ink"
-                >
-                  <SettingsIcon size={15} />
-                  {t('settings')}
-                </button>
-                <button
-                  role="menuitem"
-                  onClick={handleLogout}
-                  title={t('logout')}
-                  className="flex w-full cursor-pointer items-center gap-2 px-3 py-2.5 text-left text-[13px] text-soft transition-colors duration-150 hover:bg-danger-dim hover:text-danger"
-                >
-                  <LogOutIcon size={15} />
-                  {t('logout')}
-                </button>
+                <div className="p-1">
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      setSettingsTab('general')
+                      setSettingsOpen(true)
+                    }}
+                    title={t('settings')}
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-soft transition-colors duration-150 hover:bg-panel-2 hover:text-ink"
+                  >
+                    <SettingsIcon size={15} />
+                    {t('settings')}
+                  </button>
+                  <button
+                    role="menuitem"
+                    onClick={handleLogout}
+                    title={t('logout')}
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-soft transition-colors duration-150 hover:bg-danger-dim hover:text-danger"
+                  >
+                    <LogOutIcon size={15} />
+                    {t('logout')}
+                  </button>
+                </div>
+                <div className="border-t border-line px-3.5 py-2 text-[11px] text-faint">
+                  Mook v{APP_VERSION}
+                </div>
               </div>
             )}
           </div>
@@ -212,7 +241,13 @@ export default function Workspace() {
         {/* 终端页面常驻挂载：切到服务器时保留会话，返回无需重连 */}
         {terminalMounted && (
           <div className={view === 'terminal' ? 'h-full' : 'hidden'}>
-            <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-faint">正在加载终端…</div>}>
+            <Suspense
+              fallback={
+                <div className="flex h-full items-center justify-center text-xs text-faint">
+                  正在加载终端…
+                </div>
+              }
+            >
               <Terminal serverId={terminalMatch ? terminalMatch[1] : undefined} />
             </Suspense>
           </div>

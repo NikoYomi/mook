@@ -215,7 +215,7 @@ export default function KeysTab({ showToast, active }: Props) {
                         <span
                           key={s}
                           title={def?.description}
-                          className={`rounded px-1.5 py-0.5 text-[10px] ${
+                          className={`rounded px-1.5 py-0.5 text-[11px] ${
                             def?.dangerous ? 'bg-danger-dim text-danger' : 'bg-accent-dim text-accent'
                           }`}
                         >

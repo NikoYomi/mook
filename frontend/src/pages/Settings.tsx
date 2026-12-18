@@ -53,10 +53,10 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
 
   return (
     <>
-      <Modal open={open} title="设置" onClose={onClose} width="lg" height="h-[600px]">
-        <div className="flex h-full min-h-0 flex-col gap-4 sm:flex-row">
+      <Modal open={open} title="设置" onClose={onClose} width="xl" height="h-[640px]">
+        <div className="flex h-full min-h-0 flex-col gap-4 sm:flex-row sm:gap-5">
           {/* 子菜单 */}
-          <nav className="flex shrink-0 gap-1 overflow-x-auto sm:w-40 sm:flex-col sm:border-r sm:border-line sm:pr-2">
+          <nav className="flex shrink-0 gap-1 overflow-x-auto sm:w-44 sm:flex-col sm:border-r sm:border-line sm:pr-3">
             {menu.map((item) => {
               const Icon = item.icon
               const active = tab === item.key
@@ -66,7 +66,7 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
                   onClick={() => setTab(item.key)}
                   title={item.label}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-[13px] transition-colors duration-150 ${
+                  className={`flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors duration-150 ${
                     active
                       ? 'bg-accent-dim text-accent-bright'
                       : 'text-soft hover:bg-panel-2 hover:text-ink'

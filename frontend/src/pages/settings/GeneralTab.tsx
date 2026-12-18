@@ -180,25 +180,32 @@ export default function GeneralTab({ showToast, onClose }: Props) {
 
         <div className="mt-3">
           <span className="label">{t('theme')}</span>
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {(
               [
-                { value: 'dark', label: t('themeDark') },
-                { value: 'light', label: t('themeLight') },
-                { value: 'system', label: t('themeSystem') },
-              ] as { value: ThemeMode; label: string }[]
+                { value: 'dark', label: t('themeDark'), dot: '#0c1322' },
+                { value: 'light', label: t('themeLight'), dot: '#ffffff' },
+                { value: 'claude', label: 'Claude', dot: '#c96442' },
+                { value: 'system', label: t('themeSystem'), dot: 'linear-gradient(90deg,#0c1322 50%,#ffffff 50%)' },
+              ] as { value: ThemeMode; label: string; dot: string }[]
             ).map((opt) => (
               <button
                 key={opt.value}
                 type="button"
                 onClick={() => setTheme(opt.value)}
                 title={`切换到${opt.label}主题`}
-                className={`flex cursor-pointer items-center justify-center rounded-lg border px-2 py-1.5 text-[13px] transition-colors duration-150 ${
+                aria-pressed={theme === opt.value}
+                className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-2 py-2 text-[13px] transition-colors duration-150 ${
                   theme === opt.value
-                    ? 'border-accent/40 bg-accent-dim text-accent-bright'
+                    ? 'border-accent/50 bg-accent-dim text-accent-bright'
                     : 'border-line bg-canvas/40 text-soft hover:border-line-strong hover:text-ink'
                 }`}
               >
+                <span
+                  className="h-3.5 w-3.5 shrink-0 rounded-full border border-line-strong"
+                  style={{ background: opt.dot }}
+                  aria-hidden="true"
+                />
                 {opt.label}
               </button>
             ))}

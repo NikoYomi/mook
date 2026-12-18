@@ -9,6 +9,7 @@ import {
   FolderPlusIcon,
   HomeIcon,
   LoaderIcon,
+  PencilIcon,
   RefreshIcon,
   ServerIcon,
   TrashIcon,
@@ -27,6 +28,23 @@ function formatSize(n: number): string {
   return `${v.toFixed(1)} ${units[i]}`
 }
 
+interface Crumb {
+  name: string
+  path: string
+}
+
+function crumbsOf(dir: string): Crumb[] {
+  if (dir === '/') return [{ name: '/', path: '/' }]
+  const parts = dir.split('/').filter(Boolean)
+  const out: Crumb[] = [{ name: '/', path: '/' }]
+  let acc = ''
+  for (const p of parts) {
+    acc += '/' + p
+    out.push({ name: p, path: acc })
+  }
+  return out
+}
+
 export default function FileManager({ serverId }: { serverId: number | null }) {
   const [dir, setDir] = useState('/')
   const [entries, setEntries] = useState<FileEntry[]>([])
@@ -34,6 +52,7 @@ export default function FileManager({ serverId }: { serverId: number | null }) {
   const [error, setError] = useState('')
   const [uploading, setUploading] = useState(false)
   const [mkdirOpen, setMkdirOpen] = useState(false)
+  const [renaming, setRenaming] = useState<FileEntry | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const load = useCallback(
@@ -64,11 +83,13 @@ export default function FileManager({ serverId }: { serverId: number | null }) {
 
   if (serverId == null) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
+      <div className="flex h-full flex-col items-center justify-center gap-2.5 p-4 text-center">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-panel-2 text-faint">
           <ServerIcon size={18} />
         </span>
-        <p className="text-xs text-faint">打开一个终端后，可在此上传 / 下载 / 管理服务器文件</p>
+        <p className="max-w-[13rem] text-xs leading-relaxed text-faint">
+          打开一个终端后，可在此上传 / 下载 / 管理服务器文件
+        </p>
       </div>
     )
   }
@@ -77,6 +98,7 @@ export default function FileManager({ serverId }: { serverId: number | null }) {
   const parentDir = dir === '/' ? '/' : dir.slice(0, dir.lastIndexOf('/')) || '/'
   const folders = entries.filter((e) => e.is_dir)
   const files = entries.filter((e) => !e.is_dir)
+  const crumbs = crumbsOf(dir)
 
   function enter(e: FileEntry) {
     if (e.is_dir) load(e.path)
@@ -122,8 +144,13 @@ export default function FileManager({ serverId }: { serverId: number | null }) {
   return (
     <div className="flex h-full flex-col">
       {/* 工具栏 */}
-      <div className="flex items-center gap-1.5 border-b border-line px-2.5 py-2">
-        <button className="icon-btn h-7 w-7" onClick={() => load('/')} title="根目录" aria-label="根目录">
+      <div className="flex items-center gap-1 border-b border-line px-2.5 py-2">
+        <button
+          className="icon-btn h-7 w-7"
+          onClick={() => load('/')}
+          title="根目录"
+          aria-label="根目录"
+        >
           <HomeIcon size={14} />
         </button>
         <button
@@ -135,9 +162,15 @@ export default function FileManager({ serverId }: { serverId: number | null }) {
         >
           <FolderOpenIcon size={14} className="rotate-180" />
         </button>
-        <button className="icon-btn h-7 w-7" onClick={() => load(dir)} title="刷新" aria-label="刷新">
+        <button
+          className="icon-btn h-7 w-7"
+          onClick={() => load(dir)}
+          title="刷新"
+          aria-label="刷新"
+        >
           <RefreshIcon size={14} />
         </button>
+        <div className="mx-0.5 h-4 w-px bg-line" aria-hidden="true" />
         <button
           className="icon-btn h-7 w-7"
           onClick={() => setMkdirOpen(true)}
@@ -163,9 +196,22 @@ export default function FileManager({ serverId }: { serverId: number | null }) {
         />
       </div>
 
-      {/* 当前路径 */}
-      <div className="truncate border-b border-line px-3 py-1.5 font-mono text-[11px] text-faint" title={dir}>
-        {dir}
+      {/* 面包屑路径 */}
+      <div className="flex items-center gap-0.5 overflow-x-auto border-b border-line px-2.5 py-1.5 text-[11px]">
+        {crumbs.map((c, i) => (
+          <span key={c.path} className="flex shrink-0 items-center gap-0.5">
+            {i > 0 && <span className="text-faint/60">/</span>}
+            <button
+              onClick={() => load(c.path)}
+              className={`max-w-[9rem] cursor-pointer truncate rounded px-1 py-0.5 font-mono transition-colors duration-150 hover:bg-panel-2 ${
+                i === crumbs.length - 1 ? 'text-ink' : 'text-faint hover:text-soft'
+              }`}
+              title={c.path}
+            >
+              {c.name}
+            </button>
+          </span>
+        ))}
       </div>
 
       {error && (
@@ -190,7 +236,7 @@ export default function FileManager({ serverId }: { serverId: number | null }) {
             <p className="text-xs text-faint">目录为空</p>
           </div>
         ) : (
-          <div className="p-1.5">
+          <div className="space-y-0.5 p-1.5">
             {[...folders, ...files].map((e) => (
               <div
                 key={e.path}
@@ -205,21 +251,29 @@ export default function FileManager({ serverId }: { serverId: number | null }) {
                 ) : (
                   <FileIcon size={15} className="shrink-0 text-faint" />
                 )}
-                <span
-                  className="min-w-0 flex-1 truncate text-xs text-soft"
-                  title={e.name}
-                >
+                <span className="min-w-0 flex-1 truncate text-xs text-soft" title={e.name}>
                   {e.name}
                 </span>
                 {!e.is_dir && (
-                  <span className="hidden shrink-0 font-mono text-[10px] text-faint sm:inline">
+                  <span className="hidden shrink-0 font-mono text-[11px] text-faint sm:inline">
                     {formatSize(e.size)}
                   </span>
                 )}
-                <span className="hidden shrink-0 font-mono text-[10px] text-faint md:inline">
+                <span className="hidden shrink-0 font-mono text-[11px] text-faint md:inline">
                   {e.mod_time}
                 </span>
                 <div className="flex shrink-0 items-center gap-0.5 sm:opacity-0 sm:transition-opacity sm:duration-150 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                  <button
+                    className="icon-btn h-6 w-6"
+                    title="重命名"
+                    aria-label={`重命名 ${e.name}`}
+                    onClick={(ev) => {
+                      ev.stopPropagation()
+                      setRenaming(e)
+                    }}
+                  >
+                    <PencilIcon size={12} />
+                  </button>
                   {!e.is_dir && (
                     <button
                       className="icon-btn h-6 w-6 hover:text-accent"
@@ -251,64 +305,99 @@ export default function FileManager({ serverId }: { serverId: number | null }) {
         )}
       </div>
 
-      <MkdirModal
+      <NameModal
         open={mkdirOpen}
-        currentDir={dir}
+        title="新建目录"
+        description={`当前目录：${dir}`}
+        placeholder="目录名称"
+        confirmText="创建"
         onClose={() => setMkdirOpen(false)}
-        onCreate={async (name) => {
-          try {
-            await api.mkdir(sid, dir === '/' ? `/${name}` : `${dir}/${name}`)
-            await load(dir)
-            setMkdirOpen(false)
-          } catch (err) {
-            setError(err instanceof Error ? err.message : '创建目录失败')
+        onSubmit={async (name) => {
+          await api.mkdir(sid, dir === '/' ? `/${name}` : `${dir}/${name}`)
+          await load(dir)
+          setMkdirOpen(false)
+        }}
+      />
+
+      <NameModal
+        open={renaming != null}
+        title="重命名"
+        description={renaming ? `当前路径：${renaming.path}` : ''}
+        placeholder="新名称"
+        confirmText="保存"
+        initialValue={renaming?.name ?? ''}
+        onClose={() => setRenaming(null)}
+        onSubmit={async (name) => {
+          if (!renaming) return
+          if (name === renaming.name) {
+            setRenaming(null)
+            return
           }
+          const parent = renaming.path.slice(0, renaming.path.lastIndexOf('/')) || ''
+          await api.rename(sid, renaming.path, `${parent}/${name}`)
+          await load(dir)
+          setRenaming(null)
         }}
       />
     </div>
   )
 }
 
-function MkdirModal({
+function NameModal({
   open,
-  currentDir,
+  title,
+  description,
+  placeholder,
+  confirmText,
+  initialValue = '',
   onClose,
-  onCreate,
+  onSubmit,
 }: {
   open: boolean
-  currentDir: string
+  title: string
+  description?: string
+  placeholder: string
+  confirmText: string
+  initialValue?: string
   onClose: () => void
-  onCreate: (name: string) => Promise<void>
+  onSubmit: (name: string) => Promise<void>
 }) {
-  const [name, setName] = useState('')
+  const [name, setName] = useState(initialValue)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     if (open) {
-      setName('')
+      setName(initialValue)
       setError('')
+      setBusy(false)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   async function submit() {
     const n = name.trim()
     if (!n) {
-      setError('请输入目录名称')
+      setError('请输入名称')
+      return
+    }
+    if (n.includes('/')) {
+      setError('名称不能包含 /')
       return
     }
     setBusy(true)
+    setError('')
     try {
-      await onCreate(n)
+      await onSubmit(n)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '创建失败')
+      setError(err instanceof Error ? err.message : '操作失败')
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <Modal open={open} title="新建目录" description={`当前目录：${currentDir}`} onClose={onClose}>
+    <Modal open={open} title={title} description={description} onClose={onClose}>
       <div className="space-y-3">
         <input
           value={name}
@@ -320,7 +409,7 @@ function MkdirModal({
             }
           }}
           className="input font-mono"
-          placeholder="目录名称"
+          placeholder={placeholder}
           autoFocus
         />
         {error && (
@@ -329,11 +418,11 @@ function MkdirModal({
           </div>
         )}
         <div className="flex justify-end gap-2">
-          <button className="btn-ghost" onClick={onClose} title="取消，不创建">
+          <button className="btn-ghost" onClick={onClose} title="取消">
             取消
           </button>
-          <button className="btn-primary" onClick={submit} disabled={busy} title="创建目录">
-            {busy ? '创建中…' : '创建'}
+          <button className="btn-primary" onClick={submit} disabled={busy} title={confirmText}>
+            {busy ? '处理中…' : confirmText}
           </button>
         </div>
       </div>

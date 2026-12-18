@@ -110,7 +110,29 @@ export default function AiPanel({ onRun, ownerKey }: Props) {
             ) : output ? (
               <AiMarkdown text={output} onSend={(cmd) => onRun?.(cmd)} />
             ) : (
-              <div className="text-xs text-faint">分析结果将显示在这里</div>
+              <div className="flex h-full flex-col items-center justify-center gap-3 px-2 text-center">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-dim text-accent ring-1 ring-accent/20">
+                  <SparklesIcon size={18} />
+                </span>
+                <div>
+                  <p className="text-xs font-medium text-soft">粘贴日志或命令输出</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-faint">
+                    AI 会分析原因并给出可执行的修复建议
+                  </p>
+                </div>
+                <div className="flex flex-wrap justify-center gap-1.5">
+                  {['这段报错是什么意思？', '分析 nginx 访问日志', '这个命令为什么失败？'].map((ex) => (
+                    <button
+                      key={ex}
+                      onClick={() => setState(ownerKey, { input: ex, error: '' })}
+                      className="cursor-pointer rounded-full border border-line bg-panel-2 px-2.5 py-1 text-[11px] text-soft transition-colors duration-150 hover:border-line-strong hover:text-ink"
+                      title="填入示例"
+                    >
+                      {ex}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         </div>
