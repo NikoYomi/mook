@@ -1,6 +1,6 @@
 {
   "name": "dsh-mook-skill",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Mook 插件（DeepSeek Harness）：自动发现 Mook 并一键授权，让 Agent 管理 Mook 上托管的服务器与常用命令，含 14 个宿主工具、内嵌技能与设置页",
   "target": {
     "agent": "deepseek-harness"

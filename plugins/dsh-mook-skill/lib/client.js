@@ -225,6 +225,7 @@ window.__ModuleLoader__.load({
       const pairing = state.pairing || {};
       const discovery = state.discovery || {};
       const key = state.key || {};
+      const pairingPending = pairing.status === "pending";
 
       const run = async (label, fn) => {
         setBusy(label);
@@ -266,9 +267,9 @@ window.__ModuleLoader__.load({
       let statusTone;
       let statusText;
       if (connected) {
-        statusTone = "ok";
-        statusText = "已连接";
-      } else if (pairing.status === "pending") {
+        statusTone = pairingPending ? "warn" : "ok";
+        statusText = pairingPending ? "等待重新授权" : "已连接";
+      } else if (pairingPending) {
         statusTone = "warn";
         statusText = "等待授权";
       } else if (!discovery.checked) {
@@ -339,17 +340,19 @@ window.__ModuleLoader__.load({
             )
           : null,
 
-        !connected && pairing.status === "pending"
+        pairingPending
           ? e(
               "div",
               { className: "dmk-pair" },
-              e("div", { className: "dmk-pair-title" }, "请在 Mook 中确认接入"),
+              e("div", { className: "dmk-pair-title" }, connected ? "需要在 Mook 中重新授权" : "请在 Mook 中确认接入"),
               e(
                 "div",
                 { className: "dmk-hint" },
-                "已检测到 Mook（",
-                state.baseUrl || "",
-                "）。点击下方按钮打开授权页，确认权限与密钥有效期后点击「允许接入」，插件会自动完成连接。"
+                connected
+                  ? "当前密钥的权限不足以支撑新的权限模式。点击下方按钮打开授权页，确认权限与密钥有效期后点击「允许接入」，完成后会自动替换密钥。"
+                  : "已检测到 Mook（" +
+                    (state.baseUrl || "") +
+                    "）。点击下方按钮打开授权页，确认权限与密钥有效期后点击「允许接入」，插件会自动完成连接。"
               ),
               e(
                 "div",
@@ -364,6 +367,32 @@ window.__ModuleLoader__.load({
                 e("button", { type: "button", className: "dmk-btn", disabled: locked, onClick: startPairing }, busy === "pair" ? "生成中…" : "重新生成"),
                 e("button", { type: "button", className: "dmk-btn", disabled: locked, onClick: cancelPairing }, "取消"),
                 e("span", { className: "dmk-hint" }, "等待确认中…（授权页可选 7 天 / 30 天 / 90 天 / 1 年 / 永不过期）")
+              )
+            )
+          : null,
+
+        connected && pairing.status !== "pending" && (pairing.status === "denied" || pairing.status === "expired" || pairing.status === "error")
+          ? e(
+              "div",
+              null,
+              pairing.status === "denied"
+                ? e(Message, { tone: "err", text: "已在 Mook 中拒绝本次授权，当前仍使用原密钥。" })
+                : null,
+              pairing.status === "expired"
+                ? e(Message, { tone: "warn", text: pairing.error || "授权请求已过期，可重新发起授权。" })
+                : null,
+              pairing.status === "error"
+                ? e(Message, { tone: "err", text: pairing.error || "发起授权失败" })
+                : null,
+              e(
+                "div",
+                { className: "dmk-row" },
+                e(
+                  "button",
+                  { type: "button", className: "dmk-btn dmk-btn-sm", disabled: locked, onClick: startPairing },
+                  busy === "pair" ? "生成中…" : "重新发起授权"
+                ),
+                e("button", { type: "button", className: "dmk-btn dmk-btn-sm", disabled: locked, onClick: cancelPairing }, "关闭")
               )
             )
           : null,
@@ -439,6 +468,7 @@ window.__ModuleLoader__.load({
       const key = state.key || {};
       const readOnly = key.writable !== true && key.configured === true;
       const tools = Array.isArray(state.tools) ? state.tools : [];
+      const allowedGroups = state.allowedGroups || null;
       const groupOrder = state.toolGroups || ["read", "write", "exec", "danger"];
       const groupMeta = {
         read: { label: "只读", hint: "查看服务器与常用命令" },
@@ -482,6 +512,7 @@ window.__ModuleLoader__.load({
         });
 
       const toggleGroup = (group, value) => {
+        if (allowedGroups && allowedGroups[group] !== true) return;
         const nextTools = {};
         for (const tool of tools) {
           if (tool.group === group) nextTools[tool.name] = value;
@@ -579,12 +610,13 @@ window.__ModuleLoader__.load({
             { className: "dmk-adv-sec" },
             e("div", { className: "dmk-adv-title" }, "工具开关（高级，按组）"),
             e("div", { className: "dmk-hint", style: { marginBottom: "6px" } },
-              "默认跟随上方权限模式；这里可单独覆盖。切换权限模式会重置这些自定义开关。"
+              "权限模式是工具上限；这里可在当前模式允许的范围内单独关闭工具。切换权限模式会重置这些自定义开关。"
             ),
             groupOrder.map((group) => {
               const members = tools.filter((tool) => tool.group === group);
               if (members.length === 0) return null;
               const allOn = members.every((tool) => tool.enabled === true);
+              const groupAllowed = !allowedGroups || allowedGroups[group] === true;
               const meta = groupMeta[group] || { label: group, hint: "" };
               return e(
                 "div",
@@ -594,7 +626,7 @@ window.__ModuleLoader__.load({
                   { style: { minWidth: 0 } },
                   e("div", null,
                     e("span", { className: "dmk-group-name" }, meta.label),
-                    e("span", { className: "dmk-group-hint" }, meta.hint)
+                    e("span", { className: "dmk-group-hint" }, groupAllowed ? meta.hint : meta.hint + " · 当前权限模式不可用")
                   ),
                   e("div", { className: "dmk-tools" }, members.map((tool) => tool.name).join(" · "))
                 ),
@@ -606,7 +638,7 @@ window.__ModuleLoader__.load({
                     role: "switch",
                     "aria-checked": allOn ? "true" : "false",
                     "aria-label": meta.label + "工具组",
-                    disabled: locked,
+                    disabled: locked || !groupAllowed,
                     onClick: () => toggleGroup(group, !allOn),
                   }
                 )
@@ -680,7 +712,7 @@ window.__ModuleLoader__.load({
         { className: "dmk-wrap" },
         e(MainCard, { state: state, onState: setState }),
         e(Advanced, { state: state, onState: setState }),
-        e("div", { className: "dmk-hint" }, "Mook 插件 1.1.0 · 工具 " + (state.toolCount || 14) + " 个 · 设置保存后即时生效")
+        e("div", { className: "dmk-hint" }, "Mook 插件 1.1.1 · 工具 " + (state.toolCount || 14) + " 个 · 设置保存后即时生效")
       );
     }
 

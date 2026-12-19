@@ -60,6 +60,9 @@ const DEFAULT_CONFIG = {
   keyExpiresAt: '',
 }
 
+/** 全部工具定义（只取 name → group 映射；构造时不发任何请求）。 */
+const TOOL_ENTRIES = buildTools(async () => ({ config: {}, key: '' }))
+
 // ── 权限模式 ────────────────────────────────────────────────────────────────
 
 /** 三档权限模式：决定请求的密钥权限（scope）与默认启用的工具分组。 */
@@ -92,6 +95,27 @@ function normalizeMode(value) {
   return typeof value === 'string' && MODE_ORDER.includes(value) ? value : 'read'
 }
 
+/**
+ * 1.0.0 的配置没有 `mode` 字段：按旧版逐工具开关推导出最接近的权限模式，
+ * 避免升级后旧用户被静默降级成只读。旧版默认值见 TOOL_GROUP_DEFAULTS。
+ */
+function legacyModeFromTools(tools) {
+  const enabled = (entry) => {
+    const explicit = tools?.[entry.definition.name]
+    if (typeof explicit === 'boolean') return explicit
+    const group = tools?.[entry.group]
+    if (typeof group === 'boolean') return group
+    return TOOL_GROUP_DEFAULTS[entry.group] === true
+  }
+  let operate = false
+  for (const entry of TOOL_ENTRIES) {
+    if (!enabled(entry)) continue
+    if (entry.group === 'danger') return 'full'
+    if (entry.group === 'write' || entry.group === 'exec') operate = true
+  }
+  return operate ? 'operate' : 'read'
+}
+
 function scopesForMode(mode) {
   return [...MODE_META[normalizeMode(mode)].scopes]
 }
@@ -108,22 +132,25 @@ function modeNeedsRepair(config, mode) {
 // ── 工具开关 ────────────────────────────────────────────────────────────────
 
 /**
- * 某个工具当前是否启用。判定顺序：
- * 1. `tools[工具名]`（高级设置里逐工具覆盖）；
- * 2. `tools[组名]`（高级设置里的组级开关）；
- * 3. 权限模式 `mode` 对应的分组默认值（read 全开；operate 开 read/write/exec；full 全开）。
+ * 某个工具当前是否启用。权限模式是**上限**，高级设置只能在模式允许的分组内
+ * 再单独关闭工具：
+ * 1. 权限模式 `mode` 不允许该分组 → 一律禁用（只读模式不可能被旧版逐工具开关绕过）；
+ * 2. `tools[工具名]`（高级设置里逐工具覆盖）；
+ * 3. `tools[组名]`（高级设置里的组级开关）；
+ * 4. 默认启用（模式已允许该分组）。
  *
  * @param {object} config - readConfig() 的结果
  * @param {string} name - 工具名（如 mook_list_servers）
  * @param {string} group - 工具所属分组（read/write/exec/danger）
  */
 function isToolEnabled(config, name, group) {
+  const mode = normalizeMode(config.mode)
+  if (MODE_META[mode].groups[group] !== true) return false
   const explicit = config.tools?.[name]
   if (typeof explicit === 'boolean') return explicit
-  const legacyGroup = config.tools?.[group]
-  if (typeof legacyGroup === 'boolean') return legacyGroup
-  const mode = normalizeMode(config.mode)
-  return MODE_META[mode].groups[group] === true
+  const groupOverride = config.tools?.[group]
+  if (typeof groupOverride === 'boolean') return groupOverride
+  return true
 }
 
 // ── 配置持久化 ──────────────────────────────────────────────────────────────
@@ -167,7 +194,6 @@ function normalizeConfig(raw) {
       config.baseUrl = ''
     }
   }
-  config.mode = normalizeMode(source.mode)
   // 只收布尔值：键可以是工具名，也可以是组名，两者都在 isToolEnabled 里解析。
   const rawTools = source.tools !== null && typeof source.tools === 'object' ? source.tools : {}
   const tools = {}
@@ -175,6 +201,8 @@ function normalizeConfig(raw) {
     if (typeof value === 'boolean') tools[key] = value
   }
   config.tools = tools
+  // 有合法 mode 字段时以它为准；旧版配置没有 mode，按旧开关推导，避免升级即被降级。
+  config.mode = MODE_ORDER.includes(source.mode) ? source.mode : legacyModeFromTools(tools)
   config.grantedScopes = Array.isArray(source.grantedScopes)
     ? source.grantedScopes.filter((item) => typeof item === 'string')
     : []
@@ -589,6 +617,7 @@ async function buildStatePayload(ctx, allTools) {
       expiresAt: config.keyExpiresAt || '',
     },
     mode,
+    allowedGroups: { ...MODE_META[mode].groups },
     modes: MODE_ORDER.map((key) => ({
       key,
       label: MODE_META[key].label,
@@ -661,6 +690,10 @@ function loadSkillSync() {
     name: parsed.name,
     description: parsed.description,
     ...(parsed.whenToUse === undefined ? {} : { whenToUse: parsed.whenToUse }),
+    // DSH 的 skill 校验要求 source 必须是字符串（runtime 技能取 'runtime'），
+    // 缺了它 skill("mook") 会在 validateDefinition 里报 source must be a string。
+    source: 'runtime',
+    provider: 'dsh-mook',
     content: parsed.content,
     path: file,
   }
@@ -734,6 +767,41 @@ async function probeConnection(ctx, body) {
   return { config, key, keySource }
 }
 
+/** 手动密钥的元信息探测节流：失败后 60 秒内不重复请求 /api/agent/me。 */
+let keyInfoProbe = { at: 0, failed: false }
+
+/**
+ * 从 Mook 读取当前密钥的真实元信息（名称 / 前缀 / 权限 / 有效期）。
+ *
+ * 通过配对拿到的密钥在批准时已经带回了这些字段；手动填写的密钥只有问 Mook 自己
+ * （`GET /api/agent/me`，Mook ≥ v0.5.2）才知道权限范围——否则切换权限模式时
+ * 无法判断是否需要重新授权。旧版 Mook 没有该接口，静默跳过。
+ *
+ * @param {object} ctx
+ * @param {object} config - readConfig() 的结果，命中时原地更新并写回
+ * @returns {Promise<object>} config
+ */
+async function refreshKeyInfo(ctx, config) {
+  const key = await tokenValue(ctx)
+  if (key === '') return config
+  if (Array.isArray(config.grantedScopes) && config.grantedScopes.length > 0) return config
+  if (keyInfoProbe.failed && Date.now() - keyInfoProbe.at < 60_000) return config
+  const baseUrl = config.baseUrl || discoveryState.baseUrl || DEFAULT_BASE_URL
+  try {
+    const payload = await mookFetch(baseUrl, key, '/api/agent/me', { timeout: PROBE_TIMEOUT_MS })
+    if (!Array.isArray(payload?.scopes)) throw new Error('响应缺少 scopes')
+    config.grantedScopes = payload.scopes.filter((item) => typeof item === 'string')
+    if (typeof payload.name === 'string' && payload.name !== '') config.keyName = payload.name
+    if (typeof payload.prefix === 'string' && payload.prefix !== '') config.keyPrefix = payload.prefix
+    config.keyExpiresAt = typeof payload.expires_at === 'string' ? payload.expires_at : ''
+    writeConfig(config)
+    keyInfoProbe = { at: Date.now(), failed: false }
+  } catch {
+    keyInfoProbe = { at: Date.now(), failed: true }
+  }
+  return config
+}
+
 /**
  * 一次探测只打一个请求：`GET /api/agent/servers` 同时验证
  * 地址可达、密钥有效、且 `servers:read` 权限在位。
@@ -751,7 +819,6 @@ async function testConnection(ctx, body, signal) {
       id: server?.id,
       name: server?.name,
       host: server?.host,
-      online: server?.stats?.online === true,
     })),
     message: `连接成功，密钥可读到 ${servers.length} 台服务器`,
   }
@@ -901,6 +968,7 @@ function mount(ctx) {
   const handlers = {
     async getState() {
       await ensureConnectionSetup(ctx)
+      await refreshKeyInfo(ctx, readConfig())
       return statePayload()
     },
     async updateConfig(body) {
@@ -921,17 +989,23 @@ function mount(ctx) {
       }
       if (body.tools !== null && typeof body.tools === 'object') {
         // 逐工具提交：先把**已有结论**固化（未提到的工具保持原状），再叠加本次改动。
+        // 权限模式是上限：模式不允许的分组一律落成 false，不能靠工具开关绕过只读模式。
         const incoming = {}
         for (const [key, value] of Object.entries(body.tools)) {
           if (typeof value === 'boolean') incoming[key] = value
         }
+        const modeGroups = MODE_META[normalizeMode(config.mode)].groups
         const settled = {}
         for (const entry of allTools) {
           const name = entry.definition.name
-          settled[name] = typeof incoming[name] === 'boolean' ? incoming[name] : isToolEnabled(config, name, entry.group)
+          const wanted = typeof incoming[name] === 'boolean' ? incoming[name] : isToolEnabled(config, name, entry.group)
+          settled[name] = modeGroups[entry.group] === true ? wanted : false
           delete incoming[name]
         }
-        // 剩下的键不是已知工具名（可能是手工写的组名开关）：原样保留。
+        // 剩下的键不是已知工具名（可能是手工写的组名开关）：保留，但模式不允许的组强制关。
+        for (const key of Object.keys(incoming)) {
+          if (TOOL_GROUPS.includes(key) && modeGroups[key] !== true) incoming[key] = false
+        }
         config.tools = { ...config.tools, ...settled, ...incoming }
       }
       writeConfig(config)
@@ -939,11 +1013,15 @@ function mount(ctx) {
       const key = await tokenValue(ctx)
       if (key === '') {
         await ensureConnectionSetup(ctx)
-      } else if (modeChanged && modeNeedsRepair(config, config.mode)) {
-        // 当前密钥权限不足以支撑新模式：自动重新发起配对，由用户在 Mook 中批准
-        discoveryPromise = null
-        await discoverMook({ force: true })
-        await beginPairing(ctx, config.mode)
+      } else if (modeChanged || config.grantedScopes.length === 0) {
+        // 手动密钥首次使用或切换模式时，先向 Mook 同步密钥真实权限，再判断是否需重新授权
+        await refreshKeyInfo(ctx, config)
+        if (modeChanged && modeNeedsRepair(config, config.mode)) {
+          // 当前密钥权限不足以支撑新模式：自动重新发起配对，由用户在 Mook 中批准
+          discoveryPromise = null
+          await discoverMook({ force: true })
+          await beginPairing(ctx, config.mode)
+        }
       }
       return statePayload()
     },
@@ -963,6 +1041,9 @@ function mount(ctx) {
       config.keyExpiresAt = ''
       writeConfig(config)
       resetPairing()
+      keyInfoProbe = { at: 0, failed: false }
+      // 向 Mook 同步这把密钥的真实名称 / 权限范围 / 有效期（旧版 Mook 无此接口则忽略）
+      await refreshKeyInfo(ctx, config)
       return statePayload()
     },
     async clearKey() {
@@ -980,6 +1061,7 @@ function mount(ctx) {
       config.keyExpiresAt = ''
       writeConfig(config)
       resetPairing()
+      keyInfoProbe = { at: 0, failed: false }
       return statePayload()
     },
     async testConnection(body, req) {
@@ -1114,6 +1196,7 @@ Object.assign(internals, {
   MODE_ORDER,
   MODE_META,
   normalizeMode,
+  legacyModeFromTools,
   scopesForMode,
   modeNeedsRepair,
   probeMook,
@@ -1123,6 +1206,7 @@ Object.assign(internals, {
   beginPairing,
   ensureConnectionSetup,
   resetPairing,
+  refreshKeyInfo,
   configPath,
   removeConfig,
   dshHome,

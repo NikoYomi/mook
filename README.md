@@ -293,13 +293,15 @@ export MOOK_API_KEY=mk_你的密钥
 
 ### v0.5.2
 
-**Agent 接入体验优化（DSH 插件 1.1.0）**
+**Agent 接入体验优化（DSH 插件 1.1.1）**
 
 - 自动发现 Mook：插件启动后自动探测 `MOOK_URL` / `http://127.0.0.1:5866` / `localhost` / `host.docker.internal`，无需手填地址（跨机器部署仍可在高级设置手动指定）
 - 浏览器一键授权（设备配对流程）：设置页点击「打开 Mook 授权」→ 在 Mook 授权页确认权限与**密钥有效期**（7 天 / 30 天 / 90 天 / 1 年 / 永不过期）→ 插件自动领取密钥并存入 dsh 凭据库，不再需要手工创建/复制密钥
-- 三档权限模式：只读（默认）/ 可操作 / 完全控制，自动映射密钥 scope 与工具分组；切换模式权限不足时自动引导重新授权
-- 设置页精简：4 张卡合并为「连接状态 + 权限模式」主卡，地址 / 手动密钥 / 按组工具开关 / 清除数据折叠进「高级设置」
-- Mook 新增 `GET /api/agent/info`、`POST /api/agent/pair/start`、`POST /api/agent/pair/status` 与 `/api/pair/{code}` 授权页接口/页面
+- 三档权限模式：只读（默认）/ 可操作 / 完全控制，自动映射密钥 scope 与工具分组；权限模式始终作为工具上限（只读模式不会被旧版逐工具开关绕过）；切换模式权限不足时自动引导重新授权
+- 手动密钥自省：新增 `GET /api/agent/me`，手动填写的密钥也能同步真实权限范围与有效期，切换权限模式时正确判断是否需要重新授权
+- 设置页精简：4 张卡合并为「连接状态 + 权限模式」主卡，地址 / 手动密钥 / 按组工具开关 / 清除数据折叠进「高级设置」；需要重新授权时直接显示授权面板
+- 修复：内嵌技能补上 DSH 要求的 `source` / `provider` 字段（`skill("mook")` 不再报 `source must be a string`）；测试连接不再返回恒为 `false` 的 `online` 字段
+- Mook 新增 `GET /api/agent/info`、`GET /api/agent/me`、`POST /api/agent/pair/start`、`POST /api/agent/pair/status` 与 `/api/pair/{code}` 授权页接口/页面
 
 ### v0.5.1
 

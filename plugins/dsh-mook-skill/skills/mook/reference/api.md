@@ -11,6 +11,27 @@ X-API-Key: mk_xxxxxxxx...
 
 ---
 
+## 密钥
+
+### GET `/api/agent/me`
+
+任意有效密钥可调（不需要额外权限）。返回当前密钥的元信息，不含明文：
+
+```json
+{
+  "id": 3,
+  "name": "DeepSeek Harness",
+  "prefix": "mk_ab12cd34ef",
+  "scopes": ["servers:read", "commands:read"],
+  "created_at": "2026-12-19T10:00:00Z",
+  "expires_at": "2027-01-18T10:00:00Z"
+}
+```
+
+`expires_at` 为 `""` 表示永不过期。
+
+---
+
 ## 服务器
 
 ### GET `/api/agent/servers`
