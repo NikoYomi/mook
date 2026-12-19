@@ -58,6 +58,34 @@ func toAgentServer(srv *store.Server) *agentServerJSON {
 	}
 }
 
+// GET /api/agent/me — 当前 API 密钥的元信息（名称、前缀、权限、有效期）。
+// 供插件/客户端确认密钥的真实权限范围（尤其是手动填写的密钥），不返回密钥明文。
+func (s *Server) handleAgentMe(w http.ResponseWriter, r *http.Request) {
+	key := auth.APIKeyFrom(r)
+	if key == nil {
+		logAgent(r, http.StatusUnauthorized)
+		writeErr(w, http.StatusUnauthorized, "缺少 API 密钥")
+		return
+	}
+	scopes := key.Scopes
+	if scopes == nil {
+		scopes = []string{}
+	}
+	expiresAt := ""
+	if !key.ExpiresAt.IsZero() {
+		expiresAt = key.ExpiresAt.Format(time.RFC3339)
+	}
+	logAgent(r, http.StatusOK)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"id":         key.ID,
+		"name":       key.Name,
+		"prefix":     key.Prefix,
+		"scopes":     scopes,
+		"created_at": key.CreatedAt,
+		"expires_at": expiresAt,
+	})
+}
+
 // GET /api/agent/servers
 func (s *Server) handleAgentListServers(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.st.ListServers(r.Context())

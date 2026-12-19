@@ -127,6 +127,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("DELETE /api/keys/{id}", authed(http.HandlerFunc(s.handleDeleteKey)))
 
 	// ---- agent API (API key auth) ----
+	mux.Handle("GET /api/agent/me",
+		auth.RequireAPIKey(s.st, "")(http.HandlerFunc(s.handleAgentMe)))
 	mux.Handle("GET /api/agent/servers",
 		auth.RequireAPIKey(s.st, "servers:read")(http.HandlerFunc(s.handleAgentListServers)))
 	mux.Handle("POST /api/agent/servers",

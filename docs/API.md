@@ -194,6 +194,7 @@ X-API-Key: mk_xxxxxxxx...
 
 | 方法 | 路径 | 所需权限 | 说明 |
 | --- | --- | --- | --- |
+| GET | /api/agent/me | 任意有效密钥 | 当前密钥元信息 `{id, name, prefix, scopes, created_at, expires_at}`（不含明文；永不过期时 `expires_at` 为空串） |
 | GET | /api/agent/servers | servers:read | 服务器列表（不含凭据） |
 | POST | /api/agent/servers | servers:write | 新增服务器 |
 | GET | /api/agent/servers/{id} | servers:read | 服务器详情 + 实时状态 |
@@ -289,3 +290,13 @@ cd mcp && npm install
 - 配对请求 5 分钟内有效；批准后密钥明文只返回给插件一次，随后销毁记录。
 - 权限可被管理员在授权页调整（预选插件请求的 scope）；`expires_in_days` 为 0 表示永不过期。
 - 授权页地址：`/pair?code=<user_code>`（未登录会先跳转登录页，登录后返回授权页）。
+
+### Agent 密钥自省
+
+`GET /api/agent/me`（API 密钥鉴权，任意有效密钥可调）返回当前密钥的元信息，供插件在密钥为手动填写时也能判断权限范围与有效期：
+
+```json
+{ "id": 3, "name": "DeepSeek Harness", "prefix": "mk_ab12cd34ef", "scopes": ["servers:read", "commands:read"], "created_at": "2026-12-19T10:00:00Z", "expires_at": "2027-01-18T10:00:00Z" }
+```
+
+`expires_at` 为 `""` 表示永不过期；无效 / 过期 / 已撤销的密钥返回 401。
