@@ -1,7 +1,7 @@
 {
   "name": "dsh-mook-skill",
-  "version": "1.0.0",
-  "description": "Mook 插件（DeepSeek Harness）：让 Agent 通过访问密钥管理 Mook 上托管的服务器与常用命令，含 14 个宿主工具、内嵌技能与设置页",
+  "version": "1.1.0",
+  "description": "Mook 插件（DeepSeek Harness）：自动发现 Mook 并一键授权，让 Agent 管理 Mook 上托管的服务器与常用命令，含 14 个宿主工具、内嵌技能与设置页",
   "target": {
     "agent": "deepseek-harness"
   },
@@ -12,7 +12,7 @@
   "install": {
     "plugin": {
       "command": "dsh plugin --profile web add @yoursc/dsh-mook-skill",
-      "note": "一条命令即可。宿主半场自带 14 个 mook_* 工具与 mook 技能，地址与密钥在「设置 → Mook」里填（密钥存 dsh 凭据库，不回显）。装完重启 dsh web。",
+      "note": "一条命令即可。宿主半场自带 14 个 mook_* 工具与 mook 技能；装完重启 dsh web，在「设置 → Mook」点击「打开 Mook 授权」并在 Mook 网页端确认即可（密钥自动存入 dsh 凭据库，不回显）。",
       "displayName": {
         "source": "locale/en.json 与 locale/zh.json 的 meta.title",
         "note": "DSH 从 <包>/locale/<lang>.json 读插件显示名，回退到 package.json 的 name；dshhub.displayName 是死字段，不生效。package.json 的 exports 必须放行 \"./locale/*\"，否则文件存在也解析不到。"
@@ -24,7 +24,7 @@
     },
     "tools": {
       "from": "lib/tools.js",
-      "note": "不再需要独立 MCP server：14 个工具用 ctx.tools.register() 注册进宿主进程，按设置页的逐工具开关启用。"
+      "note": "不再需要独立 MCP server：14 个工具用 ctx.tools.register() 注册进宿主进程，按权限模式（只读/可操作/完全控制）或高级设置里的分组开关启用。"
     }
   },
   "entries": [

@@ -1,6 +1,6 @@
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { withBase } from '../api/base'
 import { useAuth } from '../store/auth'
 import { useI18n } from '../utils/i18n'
@@ -18,14 +18,22 @@ export default function Login() {
   const [busy, setBusy] = useState(false)
   const { toast, showToast } = useToast(2000)
   const navigate = useNavigate()
+  const location = useLocation()
 
   useEffect(() => {
     if (!user) init()
   }, [user, init])
 
   useEffect(() => {
-    if (user) navigate('/', { replace: true })
-  }, [user, navigate])
+    if (!user) return
+    // 登录后回到原本要访问的页面（例如插件授权页 /pair?code=…）
+    const from = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from
+    const target =
+      from && from.pathname && from.pathname !== '/login'
+        ? from.pathname + (from.search ?? '')
+        : '/'
+    navigate(target, { replace: true })
+  }, [user, navigate, location.state])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()

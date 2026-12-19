@@ -1,7 +1,7 @@
 {
   "name": "@yoursc/dsh-mook-skill",
-  "version": "1.0.0",
-  "description": "Mook 插件（DeepSeek Harness）：把 Mook 托管的服务器与常用命令交给 Agent 管理，含 14 个宿主工具、内嵌技能与 Web 设置页。",
+  "version": "1.1.0",
+  "description": "Mook 插件（DeepSeek Harness）：自动发现 Mook 并一键授权，把 Mook 托管的服务器与常用命令交给 Agent 管理，含 14 个宿主工具、内嵌技能与 Web 设置页。",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -37,7 +37,7 @@
   "dshhub": {
     "schemaVersion": 1,
     "displayName": "Mook",
-    "summary": "把 Mook 接入 DeepSeek Harness：装一个插件就同时得到 14 个 mook_* 工具、内嵌技能与设置页。地址与密钥在设置页填（密钥存宿主凭据库，不回显），工具可逐个开关。",
+    "summary": "把 Mook 接入 DeepSeek Harness：装一个插件就同时得到 14 个 mook_* 工具、内嵌技能与设置页。自动发现 Mook，在 Mook 授权页点一次「允许」即可接入（可选密钥有效期与三档权限模式）。",
     "categories": [
       "运维",
       "Web UI"

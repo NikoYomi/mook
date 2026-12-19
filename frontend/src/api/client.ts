@@ -192,6 +192,15 @@ export interface AIHistoryListResult {
   offset: number
 }
 
+/** Agent 配对授权请求（/api/pair/{code}） */
+export interface PairRequestInfo {
+  client_name: string
+  scopes: string[]
+  status: string
+  expires_at: string
+  expires_in: number
+}
+
 async function doRequest<T>(path: string, options: RequestInit): Promise<T> {
   const res = await fetch(withBase(path), {
     credentials: 'same-origin',
@@ -353,4 +362,17 @@ export const api = {
     }),
   revokeKey: (id: number) => request<{ ok: boolean }>(`/api/keys/${id}/revoke`, { method: 'POST' }),
   deleteKey: (id: number) => request<{ ok: boolean }>(`/api/keys/${id}`, { method: 'DELETE' }),
+
+  // ---- Agent 配对授权 ----
+  getPairRequest: (code: string) => request<PairRequestInfo>(`/api/pair/${encodeURIComponent(code)}`),
+  approvePair: (
+    code: string,
+    body: { name: string; scopes: string[]; expires_in_days: number },
+  ) =>
+    request<{ ok: boolean; key: ApiKey }>(`/api/pair/${encodeURIComponent(code)}/approve`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  denyPair: (code: string) =>
+    request<{ ok: boolean }>(`/api/pair/${encodeURIComponent(code)}/deny`, { method: 'POST' }),
 }

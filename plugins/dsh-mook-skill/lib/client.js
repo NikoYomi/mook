@@ -1,13 +1,9 @@
 /**
  * dsh-mook-skill — Mook 集成：Web 客户端半场（设置页）。
  *
- * 四张卡各自保存，互不阻塞：
- *   1. 连接      —— Mook 地址 + 「测试连接」
- *   2. API 密钥  —— 填/换/清除密钥（值只进宿主凭据库，页面永不回显）
- *   3. 工具开关  —— 14 个 mook_* 工具逐个开关（按只读/写入/执行/危险分组）
- *   4. 清除数据  —— 卸载前清掉地址配置与密钥
- *
- * 1.0.0 起不再有「MCP 配置」卡片：工具直接注册在宿主里，装插件即用。
+ * 1.1.0 起页面精简为一张主卡 + 折叠的「高级设置」：
+ *   主卡：连接状态 / 一键授权（自动发现 Mook → 浏览器确认）/ 三档权限模式
+ *   高级：手动地址、手动密钥、按组工具开关、清除全部数据
  *
  * 走 DSH 外壳的 `settings.section` 槽位。样式全部使用 DSH 主题 CSS 变量，
  * 跟随用户当前主题（明/暗/皮肤）。
@@ -33,14 +29,14 @@ window.__ModuleLoader__.load({
     // ── 样式 ────────────────────────────────────────────────────────────────
 
     const CSS = `
-.dmk-wrap { display: flex; flex-direction: column; gap: 16px; }
+.dmk-wrap { display: flex; flex-direction: column; gap: 14px; }
 .dmk-card {
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 10px;
   background: var(--dsw-alias-bg-base);
   padding: 14px 16px;
 }
-.dmk-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.dmk-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .dmk-card-title { font-weight: 600; color: var(--dsw-alias-label-primary); font-size: 14px; }
 .dmk-card-desc { color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 1.6; margin-bottom: 10px; }
 .dmk-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
@@ -70,11 +66,13 @@ window.__ModuleLoader__.load({
   color: #fff;
 }
 .dmk-btn-danger { color: var(--dsw-alias-state-error-primary); }
+.dmk-btn-sm { padding: 3px 9px; font-size: 12px; border-radius: 6px; }
 .dmk-badge {
   display: inline-flex; align-items: center; gap: 5px;
   font-size: 12px; padding: 2px 8px; border-radius: 999px;
   border: 1px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
 }
 .dmk-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .dmk-badge-ok { color: var(--dsw-alias-state-success-primary); border-color: currentColor; }
@@ -84,30 +82,48 @@ window.__ModuleLoader__.load({
 .dmk-msg-err { color: var(--dsw-alias-state-error-primary); }
 .dmk-msg-warn { color: var(--dsw-alias-state-warn-primary); }
 .dmk-hint { color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 1.6; }
-.dmk-scopes { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-.dmk-scope { display: flex; gap: 8px; align-items: baseline; font-size: 12px; }
-.dmk-scope-key { color: var(--dsw-alias-label-primary); font-family: var(--dsw-font-markdown-code-block-small, monospace); }
-.dmk-scope-desc { color: var(--dsw-alias-label-tertiary); }
-.dmk-scope-danger { color: var(--dsw-alias-state-warn-primary); }
-.dmk-group { margin-top: 12px; }
-.dmk-group-head {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--dsw-alias-border-l1);
+.dmk-conn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 12px; }
+.dmk-url { color: var(--dsw-alias-label-secondary); font-family: var(--dsw-font-markdown-code-block-small, monospace); font-size: 12px; word-break: break-all; }
+.dmk-keymeta { color: var(--dsw-alias-label-tertiary); font-size: 12px; }
+.dmk-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.dmk-mode {
+  text-align: left; cursor: pointer; font-family: inherit;
+  border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px;
+  background: var(--dsw-alias-bg-base); padding: 9px 10px;
+  transition: border-color .12s, background .12s;
 }
-.dmk-group-name { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); }
-.dmk-group-hint { font-size: 12px; color: var(--dsw-alias-label-tertiary); margin-left: 8px; font-weight: 400; }
-.dmk-tool {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 10px; padding: 7px 2px; cursor: pointer;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
+.dmk-mode:hover:not(:disabled) { border-color: var(--dsw-alias-label-tertiary); }
+.dmk-mode:disabled { opacity: .6; cursor: not-allowed; }
+.dmk-mode-active {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-interactive-bg-hover-solid);
 }
-.dmk-tool:hover { background: var(--dsw-alias-interactive-bg-hover-solid); }
-.dmk-tool-name {
-  font-family: var(--dsw-font-markdown-code-block-small, monospace);
-  font-size: 12px; color: var(--dsw-alias-label-primary);
+.dmk-mode-label { display: block; font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.dmk-mode-desc { display: block; margin-top: 3px; font-size: 11px; line-height: 1.5; color: var(--dsw-alias-label-tertiary); }
+.dmk-pair {
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 9px; padding: 12px; margin-top: 10px;
+  background: var(--dsw-alias-bg-base);
 }
+.dmk-pair-title { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); margin-bottom: 4px; }
+.dmk-urlbox {
+  display: flex; align-items: center; gap: 8px; margin: 8px 0;
+  border: 1px solid var(--dsw-alias-border-l2); border-radius: 7px;
+  padding: 6px 8px; background: var(--dsw-alias-bg-base);
+}
+.dmk-urlbox-text { flex: 1; min-width: 0; font-family: var(--dsw-font-markdown-code-block-small, monospace); font-size: 12px; color: var(--dsw-alias-label-primary); word-break: break-all; }
+.dmk-adv { border-top: 1px solid var(--dsw-alias-border-l1); padding-top: 10px; }
+.dmk-adv > summary { cursor: pointer; font-size: 13px; color: var(--dsw-alias-label-secondary); user-select: none; }
+.dmk-adv-body { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+.dmk-adv-sec { border: 1px solid var(--dsw-alias-border-l1); border-radius: 9px; padding: 10px 12px; }
+.dmk-adv-title { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); margin-bottom: 6px; }
+.dmk-group-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--dsw-alias-border-l1); }
+.dmk-group-row:last-child { border-bottom: none; }
+.dmk-group-name { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.dmk-group-hint { font-size: 11px; color: var(--dsw-alias-label-tertiary); margin-left: 6px; font-weight: 400; }
+.dmk-tools { font-size: 11px; color: var(--dsw-alias-label-tertiary); margin-top: 2px; word-break: break-all; }
 .dmk-switch {
-  position: relative; flex: 0 0 auto;
+  position: relative; flex: 0 0 auto; cursor: pointer;
   width: 34px; height: 20px; border-radius: 999px;
   border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-border-l1);
@@ -136,10 +152,6 @@ window.__ModuleLoader__.load({
 
     // ── 宿主 API ────────────────────────────────────────────────────────────
 
-    /**
-     * 路径**不带前导斜杠**：宿主前端注入 `<base href="./">`，写成 `/mook/api/...`
-     * 是绝对路径、不受 base 影响，子路径部署下会丢前缀拿到 HTML 404 页。
-     */
     async function api(method, body) {
       const response = await fetch(API_PREFIX + "/" + method, {
         method: "POST",
@@ -163,7 +175,6 @@ window.__ModuleLoader__.load({
 
     // ── 小工具 ──────────────────────────────────────────────────────────────
 
-    /** 拖选文字时不要误触整行开关/按钮。 */
     function isDragSelectingInside(node) {
       if (typeof window === "undefined" || !window.getSelection) return false;
       const selection = window.getSelection();
@@ -185,240 +196,6 @@ window.__ModuleLoader__.load({
       return e("div", { className: "dmk-msg dmk-msg-" + (props.tone || "ok") }, props.text);
     }
 
-    // ── 卡 1：连接 ──────────────────────────────────────────────────────────
-
-    function ConnectionCard(props) {
-      const state = props.state;
-      const [draft, setDraft] = React.useState(state ? state.baseUrl : "");
-      const [busy, setBusy] = React.useState(null);
-      const [message, setMessage] = React.useState(null);
-
-      React.useEffect(() => {
-        if (state) setDraft(state.baseUrl);
-      }, [state && state.baseUrl]);
-
-      if (!state) return null;
-      const saved = state.baseUrl;
-      const dirty = draft.trim() !== saved;
-      const locked = busy !== null;
-
-      const save = async () => {
-        setBusy("save");
-        setMessage(null);
-        try {
-          const next = await api("updateConfig", { baseUrl: draft });
-          props.onState(next);
-          setMessage({ tone: "ok", text: "已保存" });
-        } catch (error) {
-          setMessage({ tone: "err", text: error.message });
-        } finally {
-          setBusy(null);
-        }
-      };
-
-      const test = async () => {
-        setBusy("test");
-        setMessage(null);
-        try {
-          const result = await api("testConnection", { baseUrl: draft });
-          props.onState(await api("getState"));
-          const names = (result.servers || []).map((s) => s.name).join("、");
-          setMessage({
-            tone: "ok",
-            text: result.message + (names ? "：" + names : "") + "（地址 " + result.baseUrl + "）",
-          });
-        } catch (error) {
-          setMessage({ tone: "err", text: error.message });
-        } finally {
-          setBusy(null);
-        }
-      };
-
-      return e(
-        "div",
-        { className: "dmk-card" },
-        e(
-          "div",
-          { className: "dmk-card-head" },
-          e("span", { className: "dmk-card-title" }, "连接"),
-          dirty ? e(Badge, { tone: "warn" }, "未保存") : null
-        ),
-        e("div", { className: "dmk-card-desc" }, "Mook 服务地址，填到端口即可，不要带 /api 之类的路径后缀。"),
-        e(
-          "div",
-          { className: "dmk-field" },
-          e("label", { className: "dmk-label" }, "Mook 地址"),
-          e("input", {
-            className: "dmk-input dmk-mono",
-            value: draft,
-            disabled: locked,
-            placeholder: state.defaultBaseUrl,
-            spellCheck: false,
-            onChange: (event) => setDraft(event.target.value),
-          })
-        ),
-        e(
-          "div",
-          { className: "dmk-row" },
-          e(
-            "button",
-            { className: "dmk-btn dmk-btn-primary", disabled: locked || !dirty, onClick: save },
-            busy === "save" ? "保存中…" : "保存"
-          ),
-          e(
-            "button",
-            { className: "dmk-btn", disabled: locked || draft.trim() === "", onClick: test },
-            busy === "test" ? "测试中…" : "测试连接"
-          ),
-          e(
-            "button",
-            {
-              className: "dmk-btn",
-              disabled: locked || !dirty,
-              onClick: () => {
-                setDraft(saved);
-                setMessage(null);
-              },
-            },
-            "还原"
-          )
-        ),
-        e(Message, message)
-      );
-    }
-
-    // ── 卡 2：API 密钥 ──────────────────────────────────────────────────────
-
-    function KeyCard(props) {
-      const state = props.state;
-      const [draft, setDraft] = React.useState("");
-      const [busy, setBusy] = React.useState(null);
-      const [message, setMessage] = React.useState(null);
-      const [confirmClear, setConfirmClear] = React.useState(false);
-
-      if (!state) return null;
-      const info = state.key;
-      const locked = busy !== null;
-      const readOnly = info.writable !== true && info.configured === true;
-
-      const save = async () => {
-        setBusy("save");
-        setMessage(null);
-        try {
-          const next = await api("setKey", { key: draft });
-          props.onState(next);
-          setDraft("");
-          setMessage({ tone: "ok", text: "密钥已存入 dsh 凭据库" });
-        } catch (error) {
-          setMessage({ tone: "err", text: error.message });
-        } finally {
-          setBusy(null);
-        }
-      };
-
-      const clear = async () => {
-        setBusy("clear");
-        setMessage(null);
-        try {
-          const next = await api("clearKey");
-          props.onState(next);
-          setConfirmClear(false);
-          setMessage({ tone: "ok", text: "密钥已清除" });
-        } catch (error) {
-          setMessage({ tone: "err", text: error.message });
-        } finally {
-          setBusy(null);
-        }
-      };
-
-      return e(
-        "div",
-        { className: "dmk-card" },
-        e(
-          "div",
-          { className: "dmk-card-head" },
-          e("span", { className: "dmk-card-title" }, "API 密钥"),
-          e(
-            Badge,
-            { tone: info.configured ? (info.source === "env" ? "warn" : "ok") : undefined },
-            info.configured ? info.hint : "未配置"
-          )
-        ),
-        e(
-          "div",
-          { className: "dmk-card-desc" },
-          "在 Mook 网页端「设置 → 访问密钥」创建，明文只显示一次。密钥存在 dsh 凭据库（",
-          e("code", { className: "dmk-mono" }, "MOOK_API_KEY"),
-          "），本页面不回显。"
-        ),
-        readOnly
-          ? e(
-              "div",
-              { className: "dmk-msg dmk-msg-warn" },
-              "当前密钥来自只读来源（环境变量或部署配置），页面无法覆盖。想改成在页面里管理：去掉 dsh web 的 MOOK_API_KEY 环境变量后重启。"
-            )
-          : null,
-        e(
-          "div",
-          { className: "dmk-field" },
-          e("label", { className: "dmk-label" }, info.configured ? "替换密钥" : "填入密钥"),
-          e("input", {
-            className: "dmk-input dmk-mono",
-            type: "password",
-            value: draft,
-            disabled: locked || readOnly,
-            placeholder: "mk_…",
-            spellCheck: false,
-            autoComplete: "off",
-            onChange: (event) => setDraft(event.target.value),
-          })
-        ),
-        e(
-          "div",
-          { className: "dmk-row" },
-          e(
-            "button",
-            { className: "dmk-btn dmk-btn-primary", disabled: locked || readOnly || draft.trim() === "", onClick: save },
-            busy === "save" ? "保存中…" : "保存密钥"
-          ),
-          info.configured && info.writable === true
-            ? confirmClear
-              ? e(
-                  React.Fragment,
-                  null,
-                  e("button", { className: "dmk-btn dmk-btn-danger", disabled: locked, onClick: clear }, busy === "clear" ? "清除中…" : "确认清除"),
-                  e("button", { className: "dmk-btn", disabled: locked, onClick: () => setConfirmClear(false) }, "取消")
-                )
-              : e("button", { className: "dmk-btn dmk-btn-danger", disabled: locked, onClick: () => setConfirmClear(true) }, "清除")
-            : null
-        ),
-        e(Message, message),
-        e(
-          "div",
-          { className: "dmk-scopes" },
-          e("div", { className: "dmk-label" }, "密钥权限（在 Mook 侧勾选）"),
-          (state.scopes || []).map((scope) =>
-            e(
-              "div",
-              { className: "dmk-scope", key: scope.key },
-              e("span", { className: "dmk-scope-key" }, scope.key),
-              e("span", { className: "dmk-scope-desc" }, scope.label + " —— " + scope.description),
-              scope.dangerous ? e("span", { className: "dmk-scope-danger" }, "⚠️ 危险") : null
-            )
-          )
-        )
-      );
-    }
-
-    // ── 卡 3：工具开关 ──────────────────────────────────────────────────────
-
-    const GROUP_META = {
-      read: { label: "只读", hint: "查看服务器与命令库 · 默认开" },
-      write: { label: "写入", hint: "增改服务器与命令 · 默认关" },
-      exec: { label: "执行", hint: "远程 shell 与读写文件 ⚠️ · 默认关" },
-      danger: { label: "危险", hint: "删除操作，需 confirm=true · 默认关" },
-    };
-
     function Switch(props) {
       return e("span", {
         className: "dmk-switch" + (props.on ? " dmk-switch-on" : ""),
@@ -427,114 +204,81 @@ window.__ModuleLoader__.load({
       });
     }
 
-    function ToolsCard(props) {
+    function formatExpiry(iso) {
+      if (!iso) return "永不过期";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime()) || d.getFullYear() <= 1970) return "永不过期";
+      const pad = (n) => String(n).padStart(2, "0");
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+
+    // ── 主卡：连接状态 + 授权 + 权限模式 ────────────────────────────────────
+
+    function MainCard(props) {
       const state = props.state;
-      const [draft, setDraft] = React.useState(null);
-      const [busy, setBusy] = React.useState(false);
+      const [busy, setBusy] = React.useState(null);
       const [message, setMessage] = React.useState(null);
+      const [copied, setCopied] = React.useState(false);
+      const locked = busy !== null;
 
-      // 宿主是唯一事实来源：刷新后以服务端返回的 enabled 重置草稿。
-      React.useEffect(() => {
-        if (!state || !Array.isArray(state.tools)) return;
-        const next = {};
-        for (const tool of state.tools) next[tool.name] = tool.enabled === true;
-        setDraft(next);
-      }, [state]);
+      const connected = state.key && state.key.configured === true;
+      const pairing = state.pairing || {};
+      const discovery = state.discovery || {};
+      const key = state.key || {};
 
-      if (!state || !Array.isArray(state.tools)) return null;
-      const current = draft ?? {};
-
-      const saved = {};
-      for (const tool of state.tools) saved[tool.name] = tool.enabled === true;
-
-      const dirty = state.tools.some((tool) => (current[tool.name] === true) !== saved[tool.name]);
-      const enabledCount = state.tools.filter((tool) => (current[tool.name] === true) !== saved[tool.name] ? current[tool.name] === true : saved[tool.name]).length;
-
-      const toggle = (name) => {
-        setMessage(null);
-        setDraft((prev) => {
-          const base = prev ?? {};
-          return { ...base, [name]: !(base[name] === true ? true : saved[name]) };
-        });
-      };
-
-      const toggleGroup = (group) => {
-        const members = state.tools.filter((tool) => tool.group === group);
-        const allOn = members.every((tool) => (current[tool.name] === true));
-        setMessage(null);
-        setDraft((prev) => {
-          const base = { ...(prev ?? {}) };
-          for (const tool of members) base[tool.name] = !allOn;
-          return base;
-        });
-      };
-
-      const save = async () => {
-        setBusy(true);
+      const run = async (label, fn) => {
+        setBusy(label);
         setMessage(null);
         try {
-          const next = await api("updateConfig", { tools: current });
-          props.onState(next);
-          setMessage({ tone: "ok", text: "已保存，工具开关即时生效（不需要重启 dsh）" });
+          const next = await fn();
+          if (next) props.onState(next);
         } catch (error) {
           setMessage({ tone: "err", text: error.message });
         } finally {
-          setBusy(false);
+          setBusy(null);
         }
       };
 
-      const groups = state.toolGroups ?? ["read", "write", "exec", "danger"];
-      const rows = [];
-      for (const group of groups) {
-        const members = state.tools.filter((tool) => tool.group === group);
-        if (members.length === 0) continue;
-        const meta = GROUP_META[group] ?? { label: group, hint: "" };
-        const allOn = members.every((tool) => current[tool.name] === true);
-        rows.push(
-          e(
-            "div",
-            { className: "dmk-group", key: "group-" + group },
-            e(
-              "div",
-              { className: "dmk-group-head" },
-              e(
-                "span",
-                { className: "dmk-group-name" },
-                meta.label,
-                e("span", { className: "dmk-group-hint" }, meta.hint)
-              ),
-              e(
-                "button",
-                { type: "button", className: "dmk-btn", disabled: busy, onClick: () => toggleGroup(group) },
-                allOn ? "整组停用" : "整组启用"
-              )
-            ),
-            members.map((tool) =>
-              e(
-                "div",
-                {
-                  className: "dmk-tool",
-                  key: tool.name,
-                  role: "switch",
-                  tabIndex: 0,
-                  "aria-checked": current[tool.name] === true ? "true" : "false",
-                  onClick: (event) => {
-                    if (isDragSelectingInside(event.currentTarget)) return;
-                    toggle(tool.name);
-                  },
-                  onKeyDown: (event) => {
-                    if (event.key === " " || event.key === "Enter") {
-                      event.preventDefault();
-                      toggle(tool.name);
-                    }
-                  },
-                },
-                e("span", { className: "dmk-tool-name" }, tool.name),
-                e(Switch, { on: current[tool.name] === true })
-              )
-            )
-          )
-        );
+      const changeMode = (mode) => {
+        if (locked || mode === state.mode) return;
+        void run("mode", () => api("updateConfig", { mode }));
+      };
+
+      const startPairing = () => run("pair", () => api("startPairing", {}));
+      const refreshDiscovery = () => run("discover", () => api("refreshDiscovery", {}));
+      const cancelPairing = () => run("cancel", () => api("cancelPairing", {}));
+
+      const openVerify = () => {
+        if (pairing.verifyUrl) window.open(pairing.verifyUrl, "_blank", "noopener,noreferrer");
+      };
+
+      const copyVerify = async () => {
+        if (!pairing.verifyUrl) return;
+        try {
+          await navigator.clipboard.writeText(pairing.verifyUrl);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        } catch {
+          setMessage({ tone: "err", text: "复制失败，请手动选中复制" });
+        }
+      };
+
+      let statusTone;
+      let statusText;
+      if (connected) {
+        statusTone = "ok";
+        statusText = "已连接";
+      } else if (pairing.status === "pending") {
+        statusTone = "warn";
+        statusText = "等待授权";
+      } else if (!discovery.checked) {
+        statusText = "检测中…";
+      } else if (!discovery.found) {
+        statusTone = "warn";
+        statusText = "未检测到 Mook";
+      } else {
+        statusTone = "warn";
+        statusText = "未连接";
       }
 
       return e(
@@ -543,91 +287,354 @@ window.__ModuleLoader__.load({
         e(
           "div",
           { className: "dmk-card-head" },
-          e("span", { className: "dmk-card-title" }, "工具开关"),
-          e(Badge, { tone: enabledCount > 0 ? "ok" : undefined }, "已启用 " + enabledCount + " / " + state.tools.length)
+          e("span", { className: "dmk-card-title" }, "Mook"),
+          e(Badge, { tone: statusTone }, statusText)
         ),
-        e(
-          "div",
-          { className: "dmk-card-desc" },
-          "这些是 Agent 可以直接调用的 mook_* 工具。写入、执行、危险三组默认关闭——打开「执行」等于把服务器的远程 shell 交给 Agent。整行可点，组标题的按钮可整组开合。"
-        ),
-        rows,
-        e(
-          "div",
-          { className: "dmk-row", style: { marginTop: "12px" } },
-          e(
-            "button",
-            { className: "dmk-btn dmk-btn-primary", disabled: busy || !dirty, onClick: save },
-            busy ? "保存中…" : "保存开关"
-          ),
-          dirty ? e("span", { className: "dmk-hint" }, "有未保存的改动") : null
-        ),
+
+        connected
+          ? e(
+              "div",
+              { className: "dmk-conn" },
+              e("span", { className: "dmk-url" }, state.baseUrl || ""),
+              e(
+                "span",
+                { className: "dmk-keymeta" },
+                (key.name || "已配置密钥") +
+                  (key.prefix ? " · " + key.prefix + "…" : "") +
+                  " · " +
+                  formatExpiry(key.expiresAt)
+              )
+            )
+          : null,
+
+        connected
+          ? e(
+              "div",
+              null,
+              e("div", { className: "dmk-label" }, "权限模式"),
+              e(
+                "div",
+                { className: "dmk-modes" },
+                (state.modes || []).map((m) =>
+                  e(
+                    "button",
+                    {
+                      key: m.key,
+                      type: "button",
+                      className: "dmk-mode" + (state.mode === m.key ? " dmk-mode-active" : ""),
+                      disabled: locked,
+                      "aria-pressed": state.mode === m.key ? "true" : "false",
+                      onClick: () => changeMode(m.key),
+                    },
+                    e("span", { className: "dmk-mode-label" }, m.label),
+                    e("span", { className: "dmk-mode-desc" }, m.description)
+                  )
+                )
+              ),
+              e(
+                "div",
+                { className: "dmk-hint", style: { marginTop: "8px" } },
+                "切换权限模式会即时调整可用工具；若当前密钥权限不足，会自动引导在 Mook 中重新授权。"
+              )
+            )
+          : null,
+
+        !connected && pairing.status === "pending"
+          ? e(
+              "div",
+              { className: "dmk-pair" },
+              e("div", { className: "dmk-pair-title" }, "请在 Mook 中确认接入"),
+              e(
+                "div",
+                { className: "dmk-hint" },
+                "已检测到 Mook（",
+                state.baseUrl || "",
+                "）。点击下方按钮打开授权页，确认权限与密钥有效期后点击「允许接入」，插件会自动完成连接。"
+              ),
+              e(
+                "div",
+                { className: "dmk-urlbox" },
+                e("span", { className: "dmk-urlbox-text" }, pairing.verifyUrl || ""),
+                e("button", { type: "button", className: "dmk-btn dmk-btn-sm", onClick: copyVerify }, copied ? "已复制" : "复制")
+              ),
+              e(
+                "div",
+                { className: "dmk-row" },
+                e("button", { type: "button", className: "dmk-btn dmk-btn-primary", disabled: locked, onClick: openVerify }, "打开 Mook 授权"),
+                e("button", { type: "button", className: "dmk-btn", disabled: locked, onClick: startPairing }, busy === "pair" ? "生成中…" : "重新生成"),
+                e("button", { type: "button", className: "dmk-btn", disabled: locked, onClick: cancelPairing }, "取消"),
+                e("span", { className: "dmk-hint" }, "等待确认中…（授权页可选 7 天 / 30 天 / 90 天 / 1 年 / 永不过期）")
+              )
+            )
+          : null,
+
+        !connected && pairing.status !== "pending"
+          ? e(
+              "div",
+              null,
+              pairing.status === "denied"
+                ? e(Message, { tone: "err", text: "已在 Mook 中拒绝本次接入。可重新发起授权。" })
+                : null,
+              pairing.status === "expired"
+                ? e(Message, { tone: "warn", text: pairing.error || "授权请求已过期，请重新发起。" })
+                : null,
+              pairing.status === "error" || pairing.status === "no-mook"
+                ? e(Message, { tone: "err", text: pairing.error || "发起接入失败" })
+                : null,
+              pairing.status === "unsupported"
+                ? e(Message, {
+                    tone: "warn",
+                    text: "当前 Mook 版本不支持自动接入，请在「高级设置」中手动填写 API 密钥（或将 Mook 升级到 v0.5.2 及以上）。",
+                  })
+                : null,
+              discovery.checked && !discovery.found
+                ? e(
+                    "div",
+                    { className: "dmk-hint", style: { marginBottom: "8px" } },
+                    "未自动检测到 Mook。请确认 Mook 正在运行（默认 http://127.0.0.1:5866），或在「高级设置」中手动填写 Mook 地址。"
+                  )
+                : discovery.found && discovery.pairingSupported && !pairing.status
+                ? e("div", { className: "dmk-hint", style: { marginBottom: "8px" } }, "已检测到 Mook，正在准备接入…")
+                : null,
+              e(
+                "div",
+                { className: "dmk-row" },
+                discovery.found && discovery.pairingSupported
+                  ? e(
+                      "button",
+                      { type: "button", className: "dmk-btn dmk-btn-primary", disabled: locked, onClick: startPairing },
+                      busy === "pair" ? "生成中…" : pairing.status === "idle" ? "连接 Mook" : "重新发起授权"
+                    )
+                  : null,
+                e(
+                  "button",
+                  { type: "button", className: "dmk-btn", disabled: locked, onClick: refreshDiscovery },
+                  busy === "discover" ? "检测中…" : "重新检测"
+                ),
+                e("span", { className: "dmk-hint" }, "安装插件后无需额外配置，点击一次授权即可开始使用")
+              )
+            )
+          : null,
+
         e(Message, message)
       );
     }
 
-    // ── 卡 4：清除全部数据 ──────────────────────────────────────────────────
+    // ── 高级设置（默认折叠）────────────────────────────────────────────────
 
-    // 卸载插件前先点一下这个，可以少留东西在设备上。
-    // DSH 卸载插件时只删程序文件，插件自己的数据（地址配置 + 凭据库里的密钥）
-    // 归插件管，所以这里给一个显式入口。
-    function CleanupCard(props) {
+    function Advanced(props) {
       const state = props.state;
-      const [busy, setBusy] = React.useState(false);
+      const [draftUrl, setDraftUrl] = React.useState(state.manualBaseUrl || state.baseUrl || "");
+      const [draftKey, setDraftKey] = React.useState("");
+      const [busy, setBusy] = React.useState(null);
       const [message, setMessage] = React.useState(null);
-      const [confirm, setConfirm] = React.useState(false);
+      const [confirmClearKey, setConfirmClearKey] = React.useState(false);
+      const [confirmClearAll, setConfirmClearAll] = React.useState(false);
 
-      if (!state) return null;
-      const keyConfigured = state.key && state.key.configured === true;
-      const anythingToClear = keyConfigured || (state.baseUrl && state.baseUrl !== state.defaultBaseUrl);
+      React.useEffect(() => {
+        setDraftUrl(state.manualBaseUrl || state.baseUrl || "");
+      }, [state.manualBaseUrl, state.baseUrl]);
 
-      const clearAll = async () => {
-        setBusy(true);
+      const locked = busy !== null;
+      const key = state.key || {};
+      const readOnly = key.writable !== true && key.configured === true;
+      const tools = Array.isArray(state.tools) ? state.tools : [];
+      const groupOrder = state.toolGroups || ["read", "write", "exec", "danger"];
+      const groupMeta = {
+        read: { label: "只读", hint: "查看服务器与常用命令" },
+        write: { label: "写入", hint: "增改服务器与常用命令" },
+        exec: { label: "执行", hint: "远程 shell 与读写文件" },
+        danger: { label: "危险", hint: "删除操作，需 confirm=true" },
+      };
+
+      const run = async (label, fn) => {
+        setBusy(label);
         setMessage(null);
         try {
-          const next = await api("clearAll");
-          props.onState(next);
-          setConfirm(false);
-          setMessage({ tone: "ok", text: "已清除：地址配置与密钥都已移除" });
+          const next = await fn();
+          if (next) props.onState(next);
         } catch (error) {
           setMessage({ tone: "err", text: error.message });
         } finally {
-          setBusy(false);
+          setBusy(null);
         }
       };
 
+      const saveUrl = () => run("url", () => api("updateConfig", { baseUrl: draftUrl.trim() }));
+      const autoUrl = () => run("url", () => api("updateConfig", { baseUrl: "" }));
+      const testUrl = () =>
+        run("test", async () => {
+          const result = await api("testConnection", { baseUrl: draftUrl.trim() });
+          const names = (result.servers || []).map((s) => s.name).join("、");
+          setMessage({
+            tone: "ok",
+            text: result.message + (names ? "：" + names : "") + "（地址 " + result.baseUrl + "）",
+          });
+          return null;
+        });
+
+      const saveKey = () => run("key", () => api("setKey", { key: draftKey.trim() }));
+      const clearKey = () =>
+        run("key", async () => {
+          const next = await api("clearKey");
+          setConfirmClearKey(false);
+          return next;
+        });
+
+      const toggleGroup = (group, value) => {
+        const nextTools = {};
+        for (const tool of tools) {
+          if (tool.group === group) nextTools[tool.name] = value;
+        }
+        void run("tools", () => api("updateConfig", { tools: nextTools }));
+      };
+
+      const clearAll = () =>
+        run("clear", async () => {
+          const next = await api("clearAll");
+          setConfirmClearAll(false);
+          return next;
+        });
+
       return e(
-        "div",
-        { className: "dmk-card" },
+        "details",
+        { className: "dmk-adv" },
+        e("summary", null, "高级设置（手动地址 / 手动密钥 / 工具开关 / 清除数据）"),
         e(
           "div",
-          { className: "dmk-card-head" },
-          e("span", { className: "dmk-card-title" }, "清除全部数据"),
-          e(Badge, { tone: anythingToClear ? "warn" : undefined }, anythingToClear ? "有数据" : "无数据")
-        ),
-        e(
-          "div",
-          { className: "dmk-card-desc" },
-          "卸载本插件前点一下，可清掉两处落盘数据：Mook 地址配置（",
-          e("code", { className: "dmk-mono" }, "storages/mook/config.json"),
-          "）与 dsh 凭据库里的密钥（",
-          e("code", { className: "dmk-mono" }, "MOOK_API_KEY"),
-          "）。卸载插件本身不会自动清这两处。"
-        ),
-        e(
-          "div",
-          { className: "dmk-row" },
-          confirm
-            ? e(
-                React.Fragment,
-                null,
-                e("button", { className: "dmk-btn dmk-btn-danger", disabled: busy, onClick: clearAll }, busy ? "清除中…" : "确认全部清除"),
-                e("button", { className: "dmk-btn", disabled: busy, onClick: () => setConfirm(false) }, "取消")
-              )
-            : e("button", { className: "dmk-btn dmk-btn-danger", disabled: busy, onClick: () => setConfirm(true) }, "清除全部数据"),
-          e("span", { className: "dmk-hint" }, "清除后需重新填地址与密钥才能继续使用")
-        ),
-        e(Message, message)
+          { className: "dmk-adv-body" },
+
+          // 地址
+          e(
+            "div",
+            { className: "dmk-adv-sec" },
+            e("div", { className: "dmk-adv-title" }, "Mook 地址"),
+            e("div", { className: "dmk-hint", style: { marginBottom: "6px" } },
+              state.manualBaseUrl
+                ? "当前使用手动填写的地址。清空后保存可恢复自动检测。"
+                : "当前为自动检测（默认 http://127.0.0.1:5866）。跨机器部署时可在此手动填写。"
+            ),
+            e("input", {
+              className: "dmk-input dmk-mono",
+              value: draftUrl,
+              disabled: locked,
+              placeholder: state.defaultBaseUrl,
+              spellCheck: false,
+              onChange: (event) => setDraftUrl(event.target.value),
+            }),
+            e(
+              "div",
+              { className: "dmk-row", style: { marginTop: "8px" } },
+              e("button", { type: "button", className: "dmk-btn dmk-btn-primary", disabled: locked, onClick: saveUrl }, busy === "url" ? "保存中…" : "保存地址"),
+              e("button", { type: "button", className: "dmk-btn", disabled: locked, onClick: autoUrl }, "恢复自动检测"),
+              e("button", { type: "button", className: "dmk-btn", disabled: locked || draftUrl.trim() === "", onClick: testUrl }, busy === "test" ? "测试中…" : "测试连接")
+            )
+          ),
+
+          // 手动密钥
+          e(
+            "div",
+            { className: "dmk-adv-sec" },
+            e("div", { className: "dmk-adv-title" }, "手动 API 密钥"),
+            e("div", { className: "dmk-hint", style: { marginBottom: "6px" } },
+              "在 Mook「设置 → 访问密钥」创建后粘贴到此处（仅在不支持自动接入时使用）。密钥存入 dsh 凭据库，页面不回显。"
+            ),
+            readOnly
+              ? e("div", { className: "dmk-msg dmk-msg-warn" }, "当前密钥来自只读来源（环境变量或部署配置），页面无法覆盖。")
+              : null,
+            e("input", {
+              className: "dmk-input dmk-mono",
+              type: "password",
+              value: draftKey,
+              disabled: locked || readOnly,
+              placeholder: key.configured ? "替换密钥（" + (key.hint || "已配置") + "）" : "mk_…",
+              spellCheck: false,
+              autoComplete: "off",
+              onChange: (event) => setDraftKey(event.target.value),
+            }),
+            e(
+              "div",
+              { className: "dmk-row", style: { marginTop: "8px" } },
+              e(
+                "button",
+                { type: "button", className: "dmk-btn dmk-btn-primary", disabled: locked || readOnly || draftKey.trim() === "", onClick: saveKey },
+                busy === "key" ? "保存中…" : "保存密钥"
+              ),
+              key.configured && key.writable === true
+                ? confirmClearKey
+                  ? e(
+                      React.Fragment,
+                      null,
+                      e("button", { type: "button", className: "dmk-btn dmk-btn-danger", disabled: locked, onClick: clearKey }, busy === "key" ? "清除中…" : "确认清除"),
+                      e("button", { type: "button", className: "dmk-btn", disabled: locked, onClick: () => setConfirmClearKey(false) }, "取消")
+                    )
+                  : e("button", { type: "button", className: "dmk-btn dmk-btn-danger", disabled: locked, onClick: () => setConfirmClearKey(true) }, "清除密钥")
+                : null
+            )
+          ),
+
+          // 工具开关（按组）
+          e(
+            "div",
+            { className: "dmk-adv-sec" },
+            e("div", { className: "dmk-adv-title" }, "工具开关（高级，按组）"),
+            e("div", { className: "dmk-hint", style: { marginBottom: "6px" } },
+              "默认跟随上方权限模式；这里可单独覆盖。切换权限模式会重置这些自定义开关。"
+            ),
+            groupOrder.map((group) => {
+              const members = tools.filter((tool) => tool.group === group);
+              if (members.length === 0) return null;
+              const allOn = members.every((tool) => tool.enabled === true);
+              const meta = groupMeta[group] || { label: group, hint: "" };
+              return e(
+                "div",
+                { className: "dmk-group-row", key: group },
+                e(
+                  "div",
+                  { style: { minWidth: 0 } },
+                  e("div", null,
+                    e("span", { className: "dmk-group-name" }, meta.label),
+                    e("span", { className: "dmk-group-hint" }, meta.hint)
+                  ),
+                  e("div", { className: "dmk-tools" }, members.map((tool) => tool.name).join(" · "))
+                ),
+                e(
+                  "button",
+                  {
+                    type: "button",
+                    className: "dmk-switch" + (allOn ? " dmk-switch-on" : ""),
+                    role: "switch",
+                    "aria-checked": allOn ? "true" : "false",
+                    "aria-label": meta.label + "工具组",
+                    disabled: locked,
+                    onClick: () => toggleGroup(group, !allOn),
+                  }
+                )
+              );
+            })
+          ),
+
+          // 清除全部数据
+          e(
+            "div",
+            { className: "dmk-adv-sec" },
+            e("div", { className: "dmk-adv-title" }, "清除全部数据"),
+            e("div", { className: "dmk-hint", style: { marginBottom: "6px" } },
+              "卸载插件前使用：清掉地址配置（storages/mook/config.json）与凭据库里的 MOOK_API_KEY。"
+            ),
+            confirmClearAll
+              ? e(
+                  React.Fragment,
+                  null,
+                  e("button", { type: "button", className: "dmk-btn dmk-btn-danger", disabled: locked, onClick: clearAll }, busy === "clear" ? "清除中…" : "确认全部清除"),
+                  " ",
+                  e("button", { type: "button", className: "dmk-btn", disabled: locked, onClick: () => setConfirmClearAll(false) }, "取消")
+                )
+              : e("button", { type: "button", className: "dmk-btn dmk-btn-danger", disabled: locked, onClick: () => setConfirmClearAll(true) }, "清除全部数据")
+          ),
+
+          e(Message, message)
+        )
       );
     }
 
@@ -636,22 +643,34 @@ window.__ModuleLoader__.load({
     function MookSection() {
       const [state, setState] = React.useState(null);
       const [error, setError] = React.useState(null);
+      const [tick, setTick] = React.useState(0);
 
       React.useEffect(() => {
         let alive = true;
-        api("getState")
-          .then((next) => {
-            if (alive) setState(next);
-          })
-          .catch((err) => {
-            if (alive) setError(err.message);
-          });
+        let timer = null;
+        const load = async () => {
+          try {
+            const next = await api("getState");
+            if (!alive) return;
+            setState(next);
+            setError(null);
+            const p = next?.pairing?.status;
+            const pending = p === "pending" || p === "idle" || (!next?.key?.configured && next?.discovery?.found && next?.discovery?.pairingSupported);
+            if (pending) timer = setTimeout(load, 2500);
+          } catch (err) {
+            if (!alive) return;
+            setError(err.message);
+            timer = setTimeout(load, 5000);
+          }
+        };
+        load();
         return () => {
           alive = false;
+          if (timer) clearTimeout(timer);
         };
-      }, []);
+      }, [tick]);
 
-      if (error) {
+      if (error && !state) {
         return e("div", { className: "dmk-wrap" }, e("div", { className: "dmk-msg dmk-msg-err" }, "读取插件状态失败：" + error));
       }
       if (!state) return e("div", { className: "dmk-wrap" }, e("div", { className: "dmk-hint" }, "加载中…"));
@@ -659,10 +678,9 @@ window.__ModuleLoader__.load({
       return e(
         "div",
         { className: "dmk-wrap" },
-        e(ConnectionCard, { state: state, onState: setState }),
-        e(KeyCard, { state: state, onState: setState }),
-        e(ToolsCard, { state: state, onState: setState }),
-        e(CleanupCard, { state: state, onState: setState })
+        e(MainCard, { state: state, onState: setState }),
+        e(Advanced, { state: state, onState: setState }),
+        e("div", { className: "dmk-hint" }, "Mook 插件 1.1.0 · 工具 " + (state.toolCount || 14) + " 个 · 设置保存后即时生效")
       );
     }
 
@@ -688,8 +706,6 @@ window.__ModuleLoader__.load({
         p.setAttribute("d", d);
         next.appendChild(p);
       }
-      // 整根替换（而非改子节点）：React 手里仍握旧引用，
-      // 换掉后卸载时不会 removeChild 抛错。
       svg.replaceWith(next);
       return true;
     }

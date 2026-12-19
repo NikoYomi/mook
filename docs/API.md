@@ -264,3 +264,28 @@ cd mcp && npm install
 - 备份包含命令适用范围；还原时按新服务器 id 重新映射关联。
 - `GET /api/version` 支持 `?force=1` 强制刷新缓存（默认成功缓存 30 分钟、失败缓存 1 分钟）。
 - 发布构建通过 `-ldflags "-X mook/internal/version.Version=<版本>"` 注入版本号（CI 在打 tag 时自动注入）。
+
+
+## v0.5.2 说明
+
+### Agent 自动发现
+
+`GET /api/agent/info`（公开，无需登录）返回轻量实例信息，供插件自动识别 Mook：
+
+```json
+{ "app": "mook", "version": "0.5.2", "pairing": true, "pair_ttl_sec": 300, "pair_poll_interval_sec": 2 }
+```
+
+### Agent 配对授权（设备配对流程）
+
+| 方法 | 路径 | 鉴权 | 说明 |
+| --- | --- | --- | --- |
+| POST | /api/agent/pair/start | 公开 | 发起接入请求 `{client_name, scopes}`，返回 `{device_code, user_code, verify_path, expires_in, interval}` |
+| POST | /api/agent/pair/status | 公开 | 轮询结果 `{device_code}` → `{status: pending/approved/denied/expired/invalid}`；批准后首次轮询返回一次性 `api_key` 与 `key` 元信息 |
+| GET | /api/pair/{code} | 管理员会话 | 授权页读取请求详情 `{client_name, scopes, status, expires_at, expires_in}` |
+| POST | /api/pair/{code}/approve | 管理员会话 | 批准接入 `{name, scopes, expires_in_days}`，按所选权限与有效期创建访问密钥 |
+| POST | /api/pair/{code}/deny | 管理员会话 | 拒绝接入请求 |
+
+- 配对请求 5 分钟内有效；批准后密钥明文只返回给插件一次，随后销毁记录。
+- 权限可被管理员在授权页调整（预选插件请求的 scope）；`expires_in_days` 为 0 表示永不过期。
+- 授权页地址：`/pair?code=<user_code>`（未登录会先跳转登录页，登录后返回授权页）。

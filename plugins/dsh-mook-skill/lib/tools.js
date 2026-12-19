@@ -53,7 +53,7 @@ function assertNotAborted(signal) {
  */
 export async function mookFetch(baseUrl, key, apiPath, { method = 'GET', body, signal, timeout = REQUEST_TIMEOUT_MS } = {}) {
   if (typeof key !== 'string' || key.trim() === '') {
-    throw new Error('还没有配置 API 密钥，请先在 设置 → Mook 里保存密钥')
+    throw new Error('尚未连接 Mook：请打开 DSH 设置 → Mook，点击「在 Mook 中授权」完成接入（或在高级设置中手动填写密钥）')
   }
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeout)

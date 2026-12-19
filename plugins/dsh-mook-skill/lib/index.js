@@ -41,7 +41,7 @@ const MAX_BODY_BYTES = 1 * 1024 * 1024
 /** 密钥固定形状：`mk_` + 48 位十六进制 = 51 字符。 */
 const KEY_PATTERN = /^mk_[0-9a-f]{48}$/
 
-/** 密钥权限清单（与 Mook 后端 `backend/api/keys.go` 的 agentScopes 一致）。 */
+/** 密钥权限清单（与 Mook 后端 `internal/api/keys.go` 的 agentScopes 一致）。 */
 const SCOPES = [
   { key: 'servers:read', label: '查看服务器', description: '列出、查看已托管的服务器与实时状态', dangerous: false },
   { key: 'servers:write', label: '管理服务器', description: '新增、修改、删除服务器', dangerous: false },
@@ -50,26 +50,80 @@ const SCOPES = [
   { key: 'commands:write', label: '管理常用命令', description: '新增、修改、删除常用命令', dangerous: false },
 ]
 
-const DEFAULT_CONFIG = { baseUrl: DEFAULT_BASE_URL, tools: {} }
+const DEFAULT_CONFIG = {
+  baseUrl: '',
+  mode: 'read',
+  tools: {},
+  grantedScopes: [],
+  keyName: '',
+  keyPrefix: '',
+  keyExpiresAt: '',
+}
+
+// ── 权限模式 ────────────────────────────────────────────────────────────────
+
+/** 三档权限模式：决定请求的密钥权限（scope）与默认启用的工具分组。 */
+const MODE_ORDER = ['read', 'operate', 'full']
+const MODE_META = {
+  read: {
+    key: 'read',
+    label: '只读',
+    description: '查看服务器与常用命令',
+    scopes: ['servers:read', 'commands:read'],
+    groups: { read: true, write: false, exec: false, danger: false },
+  },
+  operate: {
+    key: 'operate',
+    label: '可操作',
+    description: '增改服务器与命令、执行命令、读写文件（不含删除）',
+    scopes: ['servers:read', 'servers:write', 'servers:exec', 'commands:read', 'commands:write'],
+    groups: { read: true, write: true, exec: true, danger: false },
+  },
+  full: {
+    key: 'full',
+    label: '完全控制',
+    description: '包含删除服务器 / 命令（仍要求 confirm=true）',
+    scopes: ['servers:read', 'servers:write', 'servers:exec', 'commands:read', 'commands:write'],
+    groups: { read: true, write: true, exec: true, danger: true },
+  },
+}
+
+function normalizeMode(value) {
+  return typeof value === 'string' && MODE_ORDER.includes(value) ? value : 'read'
+}
+
+function scopesForMode(mode) {
+  return [...MODE_META[normalizeMode(mode)].scopes]
+}
+
+/** 当前密钥的权限是否不足以支撑目标模式（仅对通过配对获得的密钥可判断）。 */
+function modeNeedsRepair(config, mode) {
+  const need = scopesForMode(mode)
+  const granted = Array.isArray(config.grantedScopes) ? config.grantedScopes : []
+  if (granted.length === 0) return false
+  if (granted.includes('*')) return false
+  return need.some((scope) => !granted.includes(scope))
+}
 
 // ── 工具开关 ────────────────────────────────────────────────────────────────
 
 /**
- * 某个工具当前是否启用。三级判定，顺序固定（与思源插件同一套规则）：
- * 1. `tools[工具名]`（用户在设置页点过就有）；
- * 2. `tools[组名]`（兼容手工写入的组级开关）；
- * 3. `TOOL_GROUP_DEFAULTS[组名]`（新装 / 新增工具时的默认值）。
+ * 某个工具当前是否启用。判定顺序：
+ * 1. `tools[工具名]`（高级设置里逐工具覆盖）；
+ * 2. `tools[组名]`（高级设置里的组级开关）；
+ * 3. 权限模式 `mode` 对应的分组默认值（read 全开；operate 开 read/write/exec；full 全开）。
  *
  * @param {object} config - readConfig() 的结果
  * @param {string} name - 工具名（如 mook_list_servers）
  * @param {string} group - 工具所属分组（read/write/exec/danger）
  */
 function isToolEnabled(config, name, group) {
-  const explicit = config.tools[name]
+  const explicit = config.tools?.[name]
   if (typeof explicit === 'boolean') return explicit
-  const legacyGroup = config.tools[group]
+  const legacyGroup = config.tools?.[group]
   if (typeof legacyGroup === 'boolean') return legacyGroup
-  return TOOL_GROUP_DEFAULTS[group] === true
+  const mode = normalizeMode(config.mode)
+  return MODE_META[mode].groups[group] === true
 }
 
 // ── 配置持久化 ──────────────────────────────────────────────────────────────
@@ -101,16 +155,19 @@ function normalizeBaseUrlInput(raw) {
 
 function normalizeConfig(raw) {
   const source = raw !== null && typeof raw === 'object' ? raw : {}
-  const config = { ...DEFAULT_CONFIG }
+  const config = { ...DEFAULT_CONFIG, tools: {}, grantedScopes: [] }
   const candidate = typeof source.baseUrl === 'string' ? source.baseUrl.trim() : ''
   if (candidate !== '') {
     try {
-      config.baseUrl = normalizeBaseUrlInput(candidate)
+      const normalized = normalizeBaseUrlInput(candidate)
+      // 旧版本会把默认地址写进配置；等于默认地址时视为「自动检测」
+      config.baseUrl = normalized === DEFAULT_BASE_URL ? '' : normalized
     } catch {
-      // 配置文件里存了坏地址：回退默认值，别让读取路径抛错。
-      config.baseUrl = DEFAULT_BASE_URL
+      // 配置文件里存了坏地址：回退为空（自动检测），别让读取路径抛错。
+      config.baseUrl = ''
     }
   }
+  config.mode = normalizeMode(source.mode)
   // 只收布尔值：键可以是工具名，也可以是组名，两者都在 isToolEnabled 里解析。
   const rawTools = source.tools !== null && typeof source.tools === 'object' ? source.tools : {}
   const tools = {}
@@ -118,6 +175,12 @@ function normalizeConfig(raw) {
     if (typeof value === 'boolean') tools[key] = value
   }
   config.tools = tools
+  config.grantedScopes = Array.isArray(source.grantedScopes)
+    ? source.grantedScopes.filter((item) => typeof item === 'string')
+    : []
+  config.keyName = typeof source.keyName === 'string' ? source.keyName : ''
+  config.keyPrefix = typeof source.keyPrefix === 'string' ? source.keyPrefix : ''
+  config.keyExpiresAt = typeof source.keyExpiresAt === 'string' ? source.keyExpiresAt : ''
   return config
 }
 
@@ -237,6 +300,258 @@ async function tokenState(ctx) {
   }
 }
 
+// ── 自动发现与配对 ──────────────────────────────────────────────────────────
+
+/** 自动发现结果（进程内缓存；不写配置文件）。 */
+let discoveryState = { checked: false, baseUrl: '', manual: false, pairingSupported: false, version: '', error: '' }
+let discoveryPromise = null
+/** 配对状态（进程内）：idle | pending | approved | denied | expired | unsupported | no-mook | error */
+let pairingState = { status: 'idle', verifyUrl: '', userCode: '', expiresAt: 0, error: '', baseUrl: '', mode: 'read' }
+let pairingTimer = null
+let onPairingChange = null
+
+function normalizeBaseUrlMaybe(raw) {
+  try {
+    return normalizeBaseUrlInput(raw)
+  } catch {
+    return ''
+  }
+}
+
+async function probeMook(baseUrl) {
+  const fetchJson = async (path) => {
+    try {
+      const res = await fetch(baseUrl + path, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(1500),
+      })
+      if (!res.ok) return null
+      return await res.json()
+    } catch {
+      return null
+    }
+  }
+  const info = await fetchJson('/api/agent/info')
+  if (info !== null && typeof info === 'object' && info.app === 'mook') {
+    return {
+      baseUrl,
+      pairingSupported: info.pairing !== false,
+      version: typeof info.version === 'string' ? info.version : '',
+    }
+  }
+  const setup = await fetchJson('/api/setup/status')
+  if (setup !== null && typeof setup === 'object' && typeof setup.setup_required === 'boolean') {
+    return { baseUrl, pairingSupported: false, version: '' }
+  }
+  return null
+}
+
+function candidateBaseUrls() {
+  const list = []
+  const env = normalizeBaseUrlMaybe(process.env.MOOK_URL)
+  if (env) list.push(env)
+  list.push(DEFAULT_BASE_URL, 'http://localhost:5866', 'http://host.docker.internal:5866')
+  return Array.from(new Set(list.filter(Boolean)))
+}
+
+async function discoverMook({ force = false } = {}) {
+  if (process.env.MOOK_DISCOVERY === 'off') {
+    discoveryState = { checked: true, baseUrl: '', manual: false, pairingSupported: false, version: '', error: '' }
+    return discoveryState
+  }
+  if (discoveryPromise !== null && !force) return discoveryPromise
+  discoveryPromise = (async () => {
+    const config = readConfig()
+    if (config.baseUrl !== '') {
+      const hit = await probeMook(config.baseUrl)
+      discoveryState = {
+        checked: true,
+        baseUrl: config.baseUrl,
+        manual: true,
+        pairingSupported: hit !== null ? hit.pairingSupported : false,
+        version: hit !== null ? hit.version : '',
+        error: '',
+      }
+      return discoveryState
+    }
+    const candidates = candidateBaseUrls()
+    const results = await Promise.all(candidates.map((candidate) => probeMook(candidate)))
+    let hit = null
+    for (const result of results) {
+      if (result !== null) {
+        hit = result
+        break
+      }
+    }
+    discoveryState =
+      hit !== null
+        ? {
+            checked: true,
+            baseUrl: hit.baseUrl,
+            manual: false,
+            pairingSupported: hit.pairingSupported,
+            version: hit.version,
+            error: '',
+          }
+        : { checked: true, baseUrl: '', manual: false, pairingSupported: false, version: '', error: '未检测到 Mook' }
+    return discoveryState
+  })()
+  return discoveryPromise
+}
+
+async function resolvedBaseUrl() {
+  const config = readConfig()
+  if (config.baseUrl !== '') return config.baseUrl
+  const state = await discoverMook()
+  return state.baseUrl || DEFAULT_BASE_URL
+}
+
+function stopPairingPoll() {
+  if (pairingTimer !== null) {
+    clearTimeout(pairingTimer)
+    pairingTimer = null
+  }
+}
+
+function resetPairing() {
+  stopPairingPoll()
+  pairingState = { status: 'idle', verifyUrl: '', userCode: '', expiresAt: 0, error: '', baseUrl: '', mode: 'read' }
+}
+
+function schedulePairingPoll(ctx) {
+  stopPairingPoll()
+  const tick = async () => {
+    if (pairingState.status !== 'pending') return
+    if (Date.now() > pairingState.expiresAt) {
+      pairingState = { ...pairingState, status: 'expired', error: '授权请求已过期，请在插件中重新发起' }
+      return
+    }
+    try {
+      const res = await fetch(`${pairingState.baseUrl}/api/agent/pair/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ device_code: pairingState.deviceCode }),
+        signal: AbortSignal.timeout(8000),
+      })
+      const data = await res.json()
+      if (data?.status === 'approved' && typeof data.api_key === 'string') {
+        const credentials = ctx.get('credentials')
+        if (credentials !== undefined) await credentials.set(TOKEN_REF, data.api_key)
+        const config = readConfig()
+        config.grantedScopes = Array.isArray(data.key?.scopes) ? data.key.scopes : scopesForMode(config.mode)
+        config.keyName = typeof data.key?.name === 'string' ? data.key.name : 'DeepSeek Harness'
+        config.keyPrefix = typeof data.key?.prefix === 'string' ? data.key.prefix : ''
+        config.keyExpiresAt = typeof data.key?.expires_at === 'string' ? data.key.expires_at : ''
+        writeConfig(config)
+        pairingState = {
+          status: 'approved',
+          verifyUrl: '',
+          userCode: '',
+          expiresAt: 0,
+          error: '',
+          baseUrl: pairingState.baseUrl,
+          mode: pairingState.mode,
+        }
+        onPairingChange?.()
+        return
+      }
+      if (data?.status === 'denied') {
+        pairingState = { ...pairingState, status: 'denied', error: '已在 Mook 中拒绝本次接入' }
+        return
+      }
+      if (data?.status === 'expired' || data?.status === 'invalid') {
+        pairingState = { ...pairingState, status: 'expired', error: '授权请求已过期或已失效，请重新发起' }
+        return
+      }
+    } catch {
+      /* 网络抖动：继续轮询 */
+    }
+    pairingTimer = setTimeout(tick, Math.max(1, Number(pairingState.interval) || 2) * 1000)
+    pairingTimer?.unref?.()
+  }
+  pairingTimer = setTimeout(tick, 1500)
+  pairingTimer?.unref?.()
+}
+
+/** 发起配对：向 Mook 申请 device_code，返回验证链接供用户在浏览器确认。 */
+async function beginPairing(ctx, mode) {
+  stopPairingPoll()
+  const targetMode = normalizeMode(mode)
+  const discovery = await discoverMook()
+  if (!discovery.baseUrl) {
+    pairingState = {
+      status: 'no-mook',
+      verifyUrl: '',
+      userCode: '',
+      expiresAt: 0,
+      error: discovery.error || '未检测到 Mook',
+      baseUrl: '',
+      mode: targetMode,
+    }
+    return pairingState
+  }
+  const baseUrl = discovery.baseUrl
+  if (!discovery.pairingSupported) {
+    pairingState = {
+      status: 'unsupported',
+      verifyUrl: '',
+      userCode: '',
+      expiresAt: 0,
+      error: '当前 Mook 版本不支持自动接入，请在高级设置中手动填写密钥',
+      baseUrl,
+      mode: targetMode,
+    }
+    return pairingState
+  }
+  try {
+    const res = await fetch(`${baseUrl}/api/agent/pair/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_name: 'DeepSeek Harness', scopes: scopesForMode(targetMode) }),
+      signal: AbortSignal.timeout(8000),
+    })
+    const data = await res.json()
+    if (!res.ok || typeof data.device_code !== 'string') {
+      throw new Error(data?.error ?? `HTTP ${res.status}`)
+    }
+    const verifyPath =
+      typeof data.verify_path === 'string' ? data.verify_path : `/pair?code=${data.user_code ?? ''}`
+    pairingState = {
+      status: 'pending',
+      deviceCode: data.device_code,
+      userCode: typeof data.user_code === 'string' ? data.user_code : '',
+      verifyUrl: baseUrl + verifyPath,
+      expiresAt: Date.now() + (Number(data.expires_in) > 0 ? Number(data.expires_in) : 300) * 1000,
+      interval: Number(data.interval) > 0 ? Number(data.interval) : 2,
+      error: '',
+      baseUrl,
+      mode: targetMode,
+    }
+    schedulePairingPoll(ctx)
+  } catch (error) {
+    pairingState = {
+      status: 'error',
+      verifyUrl: '',
+      userCode: '',
+      expiresAt: 0,
+      error: error?.message ?? String(error),
+      baseUrl,
+      mode: targetMode,
+    }
+  }
+  return pairingState
+}
+
+/** 没有密钥且 Mook 支持配对时，自动发起一次接入请求（无需用户先填任何配置）。 */
+async function ensureConnectionSetup(ctx) {
+  const discovery = await discoverMook()
+  const key = await tokenValue(ctx)
+  if (key !== '') return
+  if (!discovery.baseUrl || !discovery.pairingSupported) return
+  if (pairingState.status === 'pending' && pairingState.baseUrl === discovery.baseUrl) return
+  await beginPairing(ctx, readConfig().mode)
+}
+
 // ── 设置页状态 ──────────────────────────────────────────────────────────────
 
 function maskKeyHint(source) {
@@ -250,20 +565,48 @@ function maskKeyHint(source) {
 async function buildStatePayload(ctx, allTools) {
   const config = readConfig()
   const key = await tokenState(ctx)
+  const mode = normalizeMode(config.mode)
+  const resolvedBase = config.baseUrl || discoveryState.baseUrl || DEFAULT_BASE_URL
   return {
-    baseUrl: config.baseUrl,
+    baseUrl: resolvedBase,
     defaultBaseUrl: DEFAULT_BASE_URL,
+    manualBaseUrl: config.baseUrl,
+    discovery: {
+      checked: discoveryState.checked === true,
+      found: discoveryState.baseUrl !== '',
+      manual: discoveryState.manual === true,
+      pairingSupported: discoveryState.pairingSupported === true,
+      version: discoveryState.version || '',
+    },
     key: {
       configured: key.configured,
       source: key.source,
       writable: key.writable,
       hint: key.configured ? maskKeyHint(key.source) : '未配置',
+      name: config.keyName || '',
+      prefix: config.keyPrefix || '',
+      scopes: Array.isArray(config.grantedScopes) && config.grantedScopes.length > 0 ? config.grantedScopes : null,
+      expiresAt: config.keyExpiresAt || '',
+    },
+    mode,
+    modes: MODE_ORDER.map((key) => ({
+      key,
+      label: MODE_META[key].label,
+      description: MODE_META[key].description,
+      scopes: MODE_META[key].scopes,
+    })),
+    pairing: {
+      status: pairingState.status,
+      verifyUrl: pairingState.verifyUrl || '',
+      userCode: pairingState.userCode || '',
+      expiresAt: pairingState.expiresAt || 0,
+      error: pairingState.error || '',
     },
     scopes: SCOPES,
     configPath: configPath(),
     toolGroups: TOOL_GROUPS,
-    // 全部工具 + 当前是否启用。enabled 已经含「逐工具 → 组开关 → 组默认」三级解析，
-    // 客户端直接拿来当表单初值，不重复实现一遍。
+    // 全部工具 + 当前是否启用。enabled 已经含「逐工具 → 组开关 → 权限模式」解析，
+    // 客户端直接拿来当展示初值，不重复实现一遍。
     tools: (allTools ?? []).map((entry) => ({
       name: entry.definition.name,
       group: entry.group,
@@ -285,7 +628,12 @@ function pluginRoot() {
  * 每次都现读，所以设置页改完地址/密钥后不需要重启宿主就能生效。
  */
 async function resolveConnection(ctx) {
-  return { config: readConfig(), key: await tokenValue(ctx) }
+  const config = readConfig()
+  if (config.baseUrl === '') {
+    const discovery = await discoverMook()
+    config.baseUrl = discovery.baseUrl || DEFAULT_BASE_URL
+  }
+  return { config, key: await tokenValue(ctx) }
 }
 
 // ── 内嵌技能 ────────────────────────────────────────────────────────────────
@@ -377,6 +725,8 @@ async function probeConnection(ctx, body) {
   const config = readConfig()
   if (typeof body?.baseUrl === 'string' && body.baseUrl.trim() !== '') {
     config.baseUrl = normalizeBaseUrlInput(body.baseUrl)
+  } else if (config.baseUrl === '') {
+    config.baseUrl = await resolvedBaseUrl()
   }
   const draftKey = typeof body?.key === 'string' ? body.key.trim() : ''
   const key = draftKey === '' ? await tokenValue(ctx) : draftKey
@@ -390,7 +740,7 @@ async function probeConnection(ctx, body) {
  */
 async function testConnection(ctx, body, signal) {
   const { config, key } = await probeConnection(ctx, body)
-  if (key === '') throw new Error('还没有配置 API 密钥，请先在「API 密钥」卡片里保存')
+  if (key === '') throw new Error('尚未连接 Mook：请先在 Mook 中完成授权，或在高级设置里填写 API 密钥')
   const payload = await mookFetch(config.baseUrl, key, '/api/agent/servers', { timeout: PROBE_TIMEOUT_MS, signal })
   const servers = Array.isArray(payload?.servers) ? payload.servers : []
   return {
@@ -513,6 +863,16 @@ function mount(ctx) {
   syncTools()
   ctx.effect(() => disposeTools, 'dsh-mook: tools')
 
+  // 配对批准后立即重新注册工具
+  onPairingChange = () => syncTools()
+  ctx.effect(
+    () => () => {
+      onPairingChange = null
+      stopPairingPoll()
+    },
+    'dsh-mook: pairing',
+  )
+
   // ── 内嵌技能 ──
   // 技能解析失败只告警、不拖垮插件：设置页与工具仍应能用。
   const skills = typeof ctx.get === 'function' ? ctx.get('skills') : undefined
@@ -528,15 +888,36 @@ function mount(ctx) {
     }
   }
 
+  // 自动发现 Mook；发现支持配对且尚未配置密钥时，自动发起接入请求（不阻塞启动）
+  void (async () => {
+    try {
+      await discoverMook()
+      await ensureConnectionSetup(ctx)
+    } catch {
+      /* 忽略：打开设置页时会再次触发 */
+    }
+  })()
+
   const handlers = {
     async getState() {
+      await ensureConnectionSetup(ctx)
       return statePayload()
     },
     async updateConfig(body) {
       const config = readConfig()
-      if (typeof body.baseUrl === 'string' && body.baseUrl.trim() !== '') {
-        // 保存入口就拒绝：否则设置页回“已保存”的假成功，之后所有请求都失败。
-        config.baseUrl = normalizeBaseUrlInput(body.baseUrl)
+      if (typeof body.baseUrl === 'string') {
+        const text = body.baseUrl.trim()
+        // 空字符串 = 恢复自动检测；非空必须合法，保存入口就拒绝坏地址。
+        config.baseUrl = text === '' ? '' : normalizeBaseUrlInput(text)
+        discoveryPromise = null
+        discoveryState = { ...discoveryState, checked: false }
+      }
+      let modeChanged = false
+      if (typeof body.mode === 'string' && MODE_ORDER.includes(body.mode)) {
+        if (config.mode !== body.mode) modeChanged = true
+        config.mode = body.mode
+        // 切换权限模式时清掉逐工具 / 组级覆盖，让模式重新决定默认工具集
+        if (modeChanged) config.tools = {}
       }
       if (body.tools !== null && typeof body.tools === 'object') {
         // 逐工具提交：先把**已有结论**固化（未提到的工具保持原状），再叠加本次改动。
@@ -555,6 +936,15 @@ function mount(ctx) {
       }
       writeConfig(config)
       syncTools()
+      const key = await tokenValue(ctx)
+      if (key === '') {
+        await ensureConnectionSetup(ctx)
+      } else if (modeChanged && modeNeedsRepair(config, config.mode)) {
+        // 当前密钥权限不足以支撑新模式：自动重新发起配对，由用户在 Mook 中批准
+        discoveryPromise = null
+        await discoverMook({ force: true })
+        await beginPairing(ctx, config.mode)
+      }
       return statePayload()
     },
     async setKey(body) {
@@ -566,6 +956,13 @@ function mount(ctx) {
       const credentials = ctx.get('credentials')
       if (credentials === undefined) throw new Error('宿主的凭据服务不可用，无法保存密钥')
       await credentials.set(TOKEN_REF, value)
+      const config = readConfig()
+      config.grantedScopes = []
+      config.keyName = '手动密钥'
+      config.keyPrefix = value.slice(0, 11)
+      config.keyExpiresAt = ''
+      writeConfig(config)
+      resetPairing()
       return statePayload()
     },
     async clearKey() {
@@ -576,6 +973,13 @@ function mount(ctx) {
       } catch (error) {
         throw new Error(`清除密钥失败：${error?.message ?? String(error)}`)
       }
+      const config = readConfig()
+      config.grantedScopes = []
+      config.keyName = ''
+      config.keyPrefix = ''
+      config.keyExpiresAt = ''
+      writeConfig(config)
+      resetPairing()
       return statePayload()
     },
     async testConnection(body, req) {
@@ -614,6 +1018,33 @@ function mount(ctx) {
         }
       }
       if (failed.length > 0) throw new Error(`部分数据未能清除 —— ${failed.join('；')}`)
+      resetPairing()
+      discoveryPromise = null
+      discoveryState = { checked: false, baseUrl: '', manual: false, pairingSupported: false, version: '', error: '' }
+      return statePayload()
+    },
+    async startPairing(body) {
+      const mode = typeof body?.mode === 'string' && MODE_ORDER.includes(body.mode) ? body.mode : readConfig().mode
+      if (typeof body?.mode === 'string' && MODE_ORDER.includes(body.mode)) {
+        const config = readConfig()
+        config.mode = body.mode
+        config.tools = {}
+        writeConfig(config)
+        syncTools()
+      }
+      discoveryPromise = null
+      await discoverMook({ force: true })
+      await beginPairing(ctx, mode)
+      return statePayload()
+    },
+    async refreshDiscovery() {
+      discoveryPromise = null
+      await discoverMook({ force: true })
+      await ensureConnectionSetup(ctx)
+      return statePayload()
+    },
+    async cancelPairing() {
+      resetPairing()
       return statePayload()
     },
   }
@@ -680,6 +1111,18 @@ Object.assign(internals, {
   KEY_PATTERN,
   TOOL_GROUPS,
   TOOL_GROUP_DEFAULTS,
+  MODE_ORDER,
+  MODE_META,
+  normalizeMode,
+  scopesForMode,
+  modeNeedsRepair,
+  probeMook,
+  candidateBaseUrls,
+  discoverMook,
+  resolvedBaseUrl,
+  beginPairing,
+  ensureConnectionSetup,
+  resetPairing,
   configPath,
   removeConfig,
   dshHome,

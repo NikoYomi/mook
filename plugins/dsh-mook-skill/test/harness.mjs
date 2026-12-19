@@ -20,6 +20,8 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 // DSH_HOME 必须在 import 之前设置：插件在读配置时才取它。
 const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'mook-test-'))
 process.env.DSH_HOME = tmpHome
+// 自测不发真实网络请求：关闭自动发现。
+process.env.MOOK_DISCOVERY = 'off'
 
 const mod = await import(path.join(root, 'lib/index.js'))
 const { buildTools } = await import(path.join(root, 'lib/tools.js'))
@@ -151,11 +153,12 @@ check('技能内容解析正确', () => {
 // ── 3. 配置读写与开关 ───────────────────────────────────────────────────────
 check('配置文件可写可读', () => {
   const config = internals.readConfig()
-  assert.equal(config.baseUrl, 'http://127.0.0.1:5866')
+  assert.equal(config.baseUrl, '')
+  assert.equal(config.mode, 'read')
   assert.deepEqual(config.tools, {})
 })
 
-check('默认值符合分组表', () => {
+check('默认值符合只读模式', () => {
   const config = internals.readConfig()
   assert.equal(internals.isToolEnabled(config, 'mook_list_servers', 'read'), true)
   assert.equal(internals.isToolEnabled(config, 'mook_exec_command', 'exec'), false)
@@ -163,20 +166,51 @@ check('默认值符合分组表', () => {
   assert.equal(internals.isToolEnabled(config, 'mook_save_command', 'write'), false)
 })
 
-check('逐工具开关覆盖组默认', () => {
-  const config = { tools: { mook_exec_command: true } }
+check('权限模式决定默认工具组', () => {
+  const operate = { mode: 'operate', tools: {} }
+  assert.equal(internals.isToolEnabled(operate, 'mook_exec_command', 'exec'), true)
+  assert.equal(internals.isToolEnabled(operate, 'mook_save_command', 'write'), true)
+  assert.equal(internals.isToolEnabled(operate, 'mook_delete_command', 'danger'), false)
+  const full = { mode: 'full', tools: {} }
+  assert.equal(internals.isToolEnabled(full, 'mook_delete_command', 'danger'), true)
+})
+
+check('逐工具开关覆盖模式默认', () => {
+  const config = { mode: 'read', tools: { mook_exec_command: true } }
   assert.equal(internals.isToolEnabled(config, 'mook_exec_command', 'exec'), true)
   assert.equal(internals.isToolEnabled(config, 'mook_write_file', 'exec'), false)
 })
 
-check('组名开关兜底生效', () => {
-  const config = { tools: { exec: true } }
+check('组名开关覆盖模式默认', () => {
+  const config = { mode: 'read', tools: { exec: true } }
   assert.equal(internals.isToolEnabled(config, 'mook_write_file', 'exec'), true)
 })
 
-check('坏地址回退默认值', () => {
+check('三档权限模式的 scope 映射', () => {
+  assert.deepEqual(internals.scopesForMode('read'), ['servers:read', 'commands:read'])
+  assert.ok(internals.scopesForMode('operate').includes('servers:exec'))
+  assert.ok(internals.scopesForMode('full').includes('servers:write'))
+})
+
+check('modeNeedsRepair 判断密钥权限是否足够', () => {
+  const readKey = { grantedScopes: ['servers:read', 'commands:read'] }
+  assert.equal(internals.modeNeedsRepair(readKey, 'read'), false)
+  assert.equal(internals.modeNeedsRepair(readKey, 'operate'), true)
+  const fullKey = { grantedScopes: ['servers:read', 'servers:write', 'servers:exec', 'commands:read', 'commands:write'] }
+  assert.equal(internals.modeNeedsRepair(fullKey, 'operate'), false)
+  assert.equal(internals.modeNeedsRepair({ grantedScopes: [] }, 'operate'), false)
+})
+
+check('坏地址回退自动检测', () => {
   const config = internals.normalizeConfig({ baseUrl: 'not a url' })
-  assert.equal(config.baseUrl, internals.DEFAULT_BASE_URL)
+  assert.equal(config.baseUrl, '')
+})
+
+check('默认地址视为自动检测', () => {
+  const config = internals.normalizeConfig({ baseUrl: 'http://127.0.0.1:5866' })
+  assert.equal(config.baseUrl, '')
+  const manual = internals.normalizeConfig({ baseUrl: 'http://10.0.0.2:5866/' })
+  assert.equal(manual.baseUrl, 'http://10.0.0.2:5866')
 })
 
 check('尾斜杠被去掉', () => {
@@ -184,13 +218,17 @@ check('尾斜杠被去掉', () => {
 })
 
 // ── 4. 设置页状态载荷 ───────────────────────────────────────────────────────
-check('状态载荷含工具清单', async () => {
+check('状态载荷含工具清单与新字段', async () => {
   const payload = await internals.buildStatePayload(fakeCtx, allTools)
   assert.equal(payload.toolCount, 14)
   assert.equal(payload.tools.length, 14)
   assert.ok(payload.tools.every((t) => typeof t.enabled === 'boolean'))
   assert.deepEqual(payload.toolGroups, ['read', 'write', 'exec', 'danger'])
   assert.ok(!('mcpScript' in payload), '仍残留 MCP 字段')
+  assert.equal(payload.mode, 'read')
+  assert.equal(payload.modes.length, 3)
+  assert.ok(payload.discovery && typeof payload.discovery.checked === 'boolean')
+  assert.equal(payload.pairing.status, 'idle')
 })
 
 // ── 结果 ────────────────────────────────────────────────────────────────────

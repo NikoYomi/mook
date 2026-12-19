@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './store/auth'
 import { useSettings, applyTheme } from './store/settings'
 import Login from './pages/Login'
+import Pair from './pages/Pair'
 import Workspace from './components/Workspace'
 import { LoaderIcon, TerminalIcon } from './components/icons'
 
@@ -70,6 +71,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/pair" element={<RequireAuth><Pair /></RequireAuth>} />
       <Route path="/*" element={<RequireAuth><Workspace /></RequireAuth>} />
     </Routes>
   )

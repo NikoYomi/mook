@@ -30,19 +30,25 @@ type Server struct {
 	versionMu        sync.Mutex
 	versionCache     *versionCheck
 	versionCheckedAt time.Time
+
+	pairMu    sync.Mutex
+	pairs     map[string]*pairRequest
+	pairCodes map[string]string
 }
 
 // New constructs the API server with its dependencies.
 func New(cfg *config.Config, st *store.Store, secret string) *Server {
 	return &Server{
-		cfg:      cfg,
-		st:       st,
-		secret:   secret,
-		limiter:  auth.NewLimiter(),
-		pool:     NewConnPool(),
-		dialer:   &sshx.Dialer{HostKeyMode: cfg.SSHHostKey, KnownHosts: st},
-		frontend: newFrontendHandler(cfg),
-		cpuPrev:  map[int64]cpuSample{},
+		cfg:       cfg,
+		st:        st,
+		secret:    secret,
+		limiter:   auth.NewLimiter(),
+		pool:      NewConnPool(),
+		dialer:    &sshx.Dialer{HostKeyMode: cfg.SSHHostKey, KnownHosts: st},
+		frontend:  newFrontendHandler(cfg),
+		cpuPrev:   map[int64]cpuSample{},
+		pairs:     map[string]*pairRequest{},
+		pairCodes: map[string]string{},
 	}
 }
 
@@ -61,6 +67,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/setup", s.handleSetup)
 	mux.HandleFunc("POST /api/login", s.handleLogin)
 	mux.HandleFunc("POST /api/logout", s.handleLogout)
+	mux.HandleFunc("GET /api/agent/info", s.handleAgentInfo)
+	mux.HandleFunc("POST /api/agent/pair/start", s.handlePairStart)
+	mux.HandleFunc("POST /api/agent/pair/status", s.handlePairStatus)
 
 	// ---- cookie session ----
 	mux.Handle("GET /api/me", authed(http.HandlerFunc(s.handleMe)))
@@ -104,6 +113,11 @@ func (s *Server) Handler() http.Handler {
 	// ---- websocket terminal ----
 	term := &ws.Terminal{St: s.st, Secret: s.secret, Dialer: s.dialer}
 	mux.Handle("GET /ws/terminal", authed(term))
+
+	// ---- Agent 接入配对（管理员在网页端批准）----
+	mux.Handle("GET /api/pair/{code}", authed(http.HandlerFunc(s.handlePairGet)))
+	mux.Handle("POST /api/pair/{code}/approve", authed(http.HandlerFunc(s.handlePairApprove)))
+	mux.Handle("POST /api/pair/{code}/deny", authed(http.HandlerFunc(s.handlePairDeny)))
 
 	// ---- API keys (browser, cookie session) ----
 	mux.Handle("GET /api/keys/scopes", authed(http.HandlerFunc(s.handleListKeyScopes)))

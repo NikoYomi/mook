@@ -6,72 +6,55 @@
 **装一个插件就全都有了**：14 个 `mook_*` 工具、`mook` 技能、设置页，全部由同一个包提供。
 不再需要单独装 MCP server、也不需要把技能拷到技能根。
 
-## 前置：Mook ≥ v0.4.0
+## 前置：Mook ≥ v0.5.2（推荐） / DSH ≥ 0.1.5 / Node ≥ 20
 
-访问密钥与 `/api/agent/*` 接口是 v0.4.0 引入的。低于这个版本没有 Agent 接口。
+- Mook v0.5.2 起支持**自动发现 + 浏览器一键授权**，安装插件后无需手动创建/复制密钥。
+- 旧版 Mook（≥ v0.4.0）仍可使用，但需要在设置页「高级设置」里手动填写地址与 API 密钥。
 
-## 两步装好
-
-### 第 1 步 · 在 Mook 里建密钥
-
-打开 Mook 网页端 → **设置 → 访问密钥 → 新建密钥**，勾选权限，
-**复制那串 `mk_` 开头的密钥**（只显示一次，关掉就再也看不到）。
-
-| 想要的能力 | 勾选的权限 |
-| --- | --- |
-| 只看服务器和命令 | `servers:read`、`commands:read`（默认） |
-| 还要增删改常用命令 | 加 `commands:write` |
-| 还要增删改服务器 | 加 `servers:write` |
-| 还想跑命令、读写文件 | 加 `servers:exec` ⚠️ |
-
-> `servers:exec` 等于把远程 shell 交出去，**默认不勾选**。只在你确实需要时开。
-
-### 第 2 步 · 装插件
+## 装好即用
 
 ```bash
 dsh plugin --profile web add @yoursc/dsh-mook-skill
 ```
 
-然后**重启 `dsh web`**（插件在 profile 组合树装载时注册，新增插件必须重启一次）。
-之后打开 **设置 → Mook**，填地址和密钥即可，工具与技能自动可用。
+然后**重启 `dsh web`**。之后：
 
-> 装完不用改 profile 的 `cordis.patch.yml`：`dsh plugin add` 会把包加进
-> `dsh.profile.bundles`，包自带的 `cordis.patch.yml` 负责把插件挂进组合树。
-> 0.x 版本需要手工粘 MCP 配置，1.0.0 起不再需要。
+1. 插件自动探测本机的 Mook（`http://127.0.0.1:5866` 等，也可通过 `MOOK_URL` 环境变量指定）。
+2. 打开 **设置 → Mook**，点击 **「打开 Mook 授权」**。
+3. 在 Mook 网页端（已登录管理员）确认权限与**密钥有效期**（7 天 / 30 天 / 90 天 / 1 年 / 永不过期），点击「允许接入」。
+4. 插件自动领取密钥并存入 dsh 凭据库，工具立即可用。
+
+> 不填地址、不建密钥、不复制粘贴；用户只需要在 Mook 授权页点一次「允许」。
 
 ## 设置页里有什么
 
-**设置 → Mook** 有四张卡，各自独立保存：
+**设置 → Mook** 只有一张主卡 + 折叠的「高级设置」：
 
-| 卡片 | 作用 |
+| 区域 | 作用 |
 | --- | --- |
-| **连接** | 填 Mook 地址，点「测试连接」当场验证（不用先保存） |
-| **API 密钥** | 密钥存进 dsh 凭据库（`MOOK_API_KEY`），**页面不回显**，可清除 |
-| **工具开关** | 14 个工具按只读 / 写入 / 执行 / 危险四组排列，可逐个或整组开关 |
-| **清除全部数据** | 卸载前清掉地址配置与密钥（两段式确认，幂等） |
+| **主卡** | 连接状态（已连接 / 等待授权 / 未检测到 Mook）、Mook 地址、密钥名称与有效期、**三档权限模式** |
+| **授权面板** | 未连接时显示「打开 Mook 授权 / 重新生成 / 取消」与验证链接 |
+| **高级设置** | 手动 Mook 地址、手动 API 密钥、按组工具开关（只读 / 写入 / 执行 / 危险）、清除全部数据 |
 
-### 工具开关的默认值
+### 三档权限模式
 
-| 分组 | 默认 | 工具 |
+| 模式 | 默认启用的工具组 | 请求的密钥权限（scope） |
 | --- | --- | --- |
-| 只读 | **开** | `mook_list_servers`、`mook_get_server`、`mook_list_commands` |
-| 写入 | **关** | `mook_add_server`、`mook_update_server`、`mook_save_command`、`mook_update_command`、`mook_mark_command_used` |
-| 执行 | **关** | `mook_exec_command`、`mook_list_files`、`mook_read_file`、`mook_write_file` |
-| 危险 | **关** | `mook_remove_server`、`mook_delete_command`（都要求 `confirm=true`） |
+| **只读**（默认） | 只读 | `servers:read`、`commands:read` |
+| **可操作** | 只读 + 写入 + 执行 | 再加 `servers:write`、`servers:exec`、`commands:write` |
+| **完全控制** | 全部（含危险：删除） | 同「可操作」（删除仍要求 `confirm=true`） |
 
-写入与执行默认关闭，是因为它们会**真实改动你的服务器**。建议先只开只读用一段时间，
-确认 Agent 的表现符合预期，再逐组打开。开关保存后**即时生效，不需要重启 dsh**。
+- 切换模式会即时生效；若当前密钥权限不足（例如从「只读」切到「可操作」），插件会自动重新发起一次授权，在 Mook 里点「允许」即可。
+- 高级设置里的按组开关可单独覆盖模式默认值；再次切换模式会重置这些自定义开关。
 
-## 装完是什么样
+## 工具一览（14 个）
 
-DSH 会在这些时机自动加载 `mook` 技能：
-
-- 你说「在服务器上跑一下 `df -h`」
-- 你说「看看我有哪些服务器」
-- 你说「把这条命令存进常用命令」
-- 你说「帮我读一下那台机器上的 nginx 配置」
-
-技能里写清了权限对应关系、五个必须知道的陷阱与安全红线；工具由技能指导调用。
+| 分组 | 工具 |
+| --- | --- |
+| 只读 | `mook_list_servers`、`mook_get_server`、`mook_list_commands` |
+| 写入 | `mook_add_server`、`mook_update_server`、`mook_save_command`、`mook_update_command`、`mook_mark_command_used` |
+| 执行 | `mook_exec_command`、`mook_list_files`、`mook_read_file`、`mook_write_file` |
+| 危险 | `mook_remove_server`、`mook_delete_command`（需 `confirm=true`） |
 
 ## 权限对照
 
@@ -83,30 +66,27 @@ DSH 会在这些时机自动加载 `mook` 技能：
 | `commands:read` | `mook_list_commands`、`mook_mark_command_used` |
 | `commands:write` | `mook_save_command`、`mook_update_command`、`mook_delete_command` |
 
-权限不足返回 403，**权限不可追加**，只能撤销后带新权限重建密钥。
+权限不足返回 403，**权限不可追加**，只能撤销后带新权限重建密钥（插件切换权限模式时会自动重新授权）。
 
 ## 安全
 
-- **`servers:exec` 就是远程 shell**：Agent 能执行 `rm -rf /`。只给信任的 Agent，
-  并且没用到时把「执行」组关掉。
-- **按用途分密钥**：查询类 Agent 给只读密钥，需要执行的单独一把。
-- **设有效期**（30 / 90 天），比永久密钥安全。
-- Mook 后端只记录 `key id / 方法 / 路径 / 状态码`，**不记命令内容与文件路径**。
-- 密钥泄露立刻去 **设置 → 访问密钥 → 撤销**。
+- **`servers:exec` 就是远程 shell**：Agent 能执行 `rm -rf /`。只给信任的 Agent；不需要时把权限模式调回「只读」。
+- **密钥有效期**：授权页默认 30 天，可按需选 7 / 90 / 365 天或永不过期；到期后自动失效。
+- **随时撤销**：Mook「设置 → 访问密钥」里可撤销/删除由插件创建的密钥（名称默认为 `DeepSeek Harness`）。
+- Mook 后端记录 Agent 的审计日志（`/audit`），但访问日志不记命令内容与文件路径。
+- 密钥只存 dsh 凭据库（`MOOK_API_KEY`），设置页永不回显。
 
 ## 卸载前请先清除数据
 
 **DSH 卸载插件时只删程序文件，插件自己写的数据不会跟着走。** 想卸载得干净，先在设置页
-**设置 → Mook → 「清除全部数据」** 点一下（两段式确认）。
+**设置 → Mook → 高级设置 → 清除全部数据** 点一下（两段式确认）。
 
 本插件只往两处写数据，都很小：
 
 | 位置 | 内容 |
 | --- | --- |
-| `$DSH_HOME/storages/mook/config.json` | Mook 地址与工具开关 |
+| `$DSH_HOME/storages/mook/config.json` | Mook 地址（手动时）、权限模式、工具覆盖、密钥元信息 |
 | dsh 凭据库的 `MOOK_API_KEY` | API 密钥，与其它凭据加密共存于同一个 `.credentials.yaml` |
-
-点「清除全部数据」会同时删掉这两处；**不动**凭据库里的其它条目，并且是幂等的。
 
 > 为什么不自动清？cordis 在插件 dispose 时广播的 `internal/plugin` 事件，
 > **「禁用插件」和「卸载插件」走的是同一条路径**，插件无法区分。自动删会在用户只是
@@ -114,6 +94,12 @@ DSH 会在这些时机自动加载 `mook` 技能：
 
 **技能不用手动删**：1.0.0 起技能随插件注册（`ctx.skills.register`），不落地到
 `$DSH_HOME/skills`，卸载插件即消失。
+
+## 从 1.0.0 升级
+
+- 设置页简化为「主卡 + 高级设置」；原有手动填写的地址与密钥继续有效（地址为默认 `http://127.0.0.1:5866` 时自动改为自动检测）。
+- 新增权限模式 `mode`（默认 `read`）；旧版逐工具开关仍会覆盖模式默认值，切换一次模式后会重置。
+- 新增自动发现与浏览器配对授权；旧版 Mook 不支持配对时会自动回退到手动密钥。
 
 ## 从 0.x 升级
 
@@ -142,17 +128,17 @@ dsh-mook-skill/
 │   ├── en.json                     # 插件显示名与简介（英文）
 │   └── zh.json                     # 插件显示名与简介（中文）
 ├── lib/
-│   ├── index.js                    # 宿主半场：配置、凭据、工具注册、技能注册、路由
+│   ├── index.js                    # 宿主半场：自动发现、配对、配置、凭据、工具/技能注册、路由
 │   ├── tools.js                    # 14 个 mook_* 工具定义
 │   └── client.js                   # 客户端半场：设置 → Mook 面板
 ├── test/
-│   └── harness.mjs                 # 自测：工具形状、开关、技能解析（npm test）
+│   └── harness.mjs                 # 自测：工具形状、模式开关、技能解析（npm test）
 ├── LICENSE                         # MIT
 └── skills/
     └── mook/
         ├── SKILL.md                # 技能入口（打包内嵌，注册成 runtime 技能）
         └── reference/
-            ├── setup.md            # 从零安装与配置
+            ├── setup.md            # 安装与授权流程
             ├── api.md              # 全部接口字段参考
             └── troubleshooting.md  # 排错手册
 ```
@@ -161,23 +147,24 @@ dsh-mook-skill/
 
 | 现象 | 处理 |
 | --- | --- |
-| 工具列表里没有 `mook_*` | 重启 `dsh web`；然后去设置页确认对应分组开关已打开 |
-| 只有三个只读工具 | 正常，写入/执行/危险默认关闭 |
+| 工具列表里没有 `mook_*` | 重启 `dsh web`；然后去设置页确认权限模式或工具组开关 |
+| 只有三个只读工具 | 正常，默认「只读」模式；在设置页切到「可操作」或「完全控制」 |
 | 设置页里没有 Mook 这一项 | 重启 `dsh web`；确认插件在 `dsh.profile.bundles` 里 |
-| 技能没有生效 | 检查 `$DSH_HOME/skills/mook/` 是否有 0.x 留下的旧副本（它会盖住内置技能），有就删掉 |
-| 同时出现两套 Mook 工具 | profile `cordis.patch.yml` 里还有旧的 `dsh-mcp-client` 实例，删掉并重启 |
-| 401 `API 密钥无效` | 密钥抄错，或用了别的 Mook 实例的密钥 |
-| 403 `密钥缺少权限：X` | 带着 X 重建密钥 |
-| 404 / `没有返回 JSON` | 飞牛套件版地址少了 `/app/mook` 前缀 |
+| 显示「未检测到 Mook」 | 确认 Mook 正在运行；跨机器部署请在「高级设置」手动填写 Mook 地址后点「重新检测」 |
+| 显示「等待授权」很久 | 点击「打开 Mook 授权」完成确认；5 分钟内未确认会过期，可点「重新生成」 |
+| 切换权限模式后要求重新授权 | 正常：需要更高的密钥权限，去 Mook 授权页点一次「允许」即可 |
+| 401 `API 密钥无效` | 密钥被撤销/失效，点「重新发起授权」 |
+| 403 `密钥缺少权限：X` | 切到更高的权限模式并完成授权 |
+| 404 / `没有返回 JSON` | 飞牛套件版地址少了 `/app/mook` 前缀（自动检测失败时在高级设置手动填写） |
 | 改连不上的服务器要等约 10 秒 | 正常——GET 会触发实时状态采集，SSH 超时 10 秒 |
-| 设置里的插件名显示成 `@yoursc/dsh-mook-skill` | 重启 `dsh web`；名字来自 `locale/*.json` 的 `meta.title`，且 `package.json` 的 `exports` 必须放行 `./locale/*` |
+| 设置里的插件名显示成 `@yoursc/dsh-mook-skill` | 重启 `dsh web`；名字来自 `locale/*.json` 的 `meta.title` |
 
 完整排错见 [`skills/mook/reference/troubleshooting.md`](skills/mook/reference/troubleshooting.md)。
 
 ## 开发
 
 ```bash
-npm test       # 自测：工具形状、开关注册、技能解析、配置读写（17 项）
+npm test       # 自测：工具形状、模式开关、技能解析、配置读写（21 项）
 npm run check  # 三个 lib 文件的语法检查
 ```
 
