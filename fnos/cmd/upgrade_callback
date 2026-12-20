@@ -19,7 +19,7 @@
 set -u
 
 LOG="${TRIM_TEMP_LOGFILE:-/dev/null}"
-IMAGE="nikoyomi/mook:0.5.6"
+IMAGE="nikoyomi/mook:0.6.0"
 CONTAINER_NAME="mook-fnos"
 
 log() {

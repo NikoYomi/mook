@@ -6,4 +6,4 @@ package version
 // Release builds override it at link time:
 //
 //	-ldflags "-X mook/internal/version.Version=0.5.1"
-var Version = "0.5.6"
+var Version = "0.6.0"
