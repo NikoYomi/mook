@@ -4,7 +4,7 @@
   <img src="frontend/public/icon.png" alt="Mook" width="120" />
 </p>
 
-[![Version](https://img.shields.io/badge/version-v0.5.3-34c759.svg)](https://github.com/NikoYomi/mook)
+[![Version](https://img.shields.io/badge/version-v0.5.4-34c759.svg)](https://github.com/NikoYomi/mook)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](#-license)
 [![Architecture](https://img.shields.io/badge/arch-amd64%20%7C%20arm64-informational.svg)](#-docker-%E9%83%A8%E7%BD%B2)
 [![Docker](https://img.shields.io/badge/docker-ghcr.io/nikoyomi/mook-2496ED.svg)](#-docker-%E9%83%A8%E7%BD%B2)
@@ -21,7 +21,7 @@ Mook 是一个**自托管**的服务器运维工作台：把 Web SSH 终端、�
 - **浏览器即终端**：基于 xterm.js 的 Web SSH，多标签并行会话、自动重连、原生复制粘贴
 - **AI 写在骨子里**：对接 OpenAI 兼容接口，支持大模型辅助
 
-**当前版本：v0.5.3** 
+**当前版本：v0.5.4** 
 
 > 📖 **完整使用介绍**：[Mook —— 免费开源的自托管 AI 中端页面](https://blog.snty.de/archives/mookmian-fei-kai-yuan-de-aizhong-duan-ye-mian)
 
@@ -287,10 +287,18 @@ export MOOK_API_KEY=mk_你的密钥
 - ✅ v0.5.1 —— 版本注入与更新弹窗 / 常用命令按主机分配 + 命令管理页 / 移动端触控快捷键工具栏
 - ✅ v0.5.2 —— Agent 自动发现 + 浏览器一键授权（可选密钥有效期）/ 三档权限模式 / 设置页精简
 - ✅ v0.5.3 —— 深色主题背景优化（深蓝夜空 + 闪烁星尘 + 偶尔流星）/ 终端、命令页与审计页细节优化
+- ✅ v0.5.4 —— 更新弹窗直接显示更新内容 / 账户菜单版本号红点与项目链接
 
 ---
 
 ## 📄 更新日志
+
+### v0.5.4
+
+**更新提醒体验优化**
+
+- 更新弹窗直接显示更新内容：`/api/version` 新增 `release_notes`（读取 GitHub Release 正文，过长截断）；弹窗新增「更新内容」区域并用轻量 Markdown 渲染，可滚动查看，Docker 用户拉取新镜像即可升级
+- 账户菜单底部「Mook vX」：检测到新版本时显示小红点；点击整行跳转到 GitHub 项目主页
 
 ### v0.5.3
 

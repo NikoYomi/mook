@@ -305,3 +305,8 @@ cd mcp && npm install
 ## v0.5.3 说明
 
 本版本无 API 变更；为前端交互与深色主题背景优化（详见 README 更新日志）。
+
+
+## v0.5.4 说明
+
+- `GET /api/version` 响应新增 `release_notes` 字段：GitHub Release 正文（Markdown 文本，过长时截断到约 6000 字），供更新弹窗直接展示更新内容。

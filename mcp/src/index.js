@@ -114,7 +114,7 @@ function handler(fn) {
 
 const server = new McpServer({
   name: 'mook',
-  version: '0.5.3',
+  version: '0.5.4',
 })
 
 // ---------------------------------------------------------------------------
