@@ -277,7 +277,7 @@ export default function Workspace() {
             onClick={cycleColorMode}
             title={`当前：${colorModeLabel} · 点击切换为${nextColorModeLabel}主题`}
             aria-label={`外观模式：${colorModeLabel}，点击切换为${nextColorModeLabel}`}
-            className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-panel-2/60 px-2 text-[13px] text-soft transition-colors duration-150 hover:border-line-strong hover:text-ink"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-line bg-panel-2/60 text-soft transition-colors duration-150 hover:border-line-strong hover:text-ink"
             data-color-mode={colorMode}
           >
             {colorMode === 'light' ? (
@@ -287,7 +287,6 @@ export default function Workspace() {
             ) : (
               <ThemeAutoIcon size={14} />
             )}
-            <span className="hidden sm:inline">{colorModeLabel}</span>
           </button>
         </div>
       </header>

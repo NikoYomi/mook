@@ -756,3 +756,52 @@ html[data-scheme='light'] .btn-primary {
     backdrop-filter: blur(14px);
   }
 }
+
+/* 登录页 Mook 标志动效：提示符描边 → 逐字打出 → 光标闪烁 */
+.mook-logo-bg {
+  animation: mookLogoBgIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes mookLogoBgIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.mook-logo-prompt {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: mookLogoDraw 0.5s 0.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  filter: drop-shadow(0 0 5px rgba(16, 185, 129, 0.35));
+}
+@keyframes mookLogoDraw {
+  to { stroke-dashoffset: 0; }
+}
+.mook-logo-char {
+  opacity: 0;
+  animation: mookLogoTypeIn 0.12s steps(1, end) both;
+}
+.mook-logo-m { animation-delay: 0.55s; }
+.mook-logo-o1 { animation-delay: 0.67s; }
+.mook-logo-o2 { animation-delay: 0.79s; }
+.mook-logo-k { animation-delay: 0.91s; }
+@keyframes mookLogoTypeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.mook-logo-cursor {
+  opacity: 0;
+  animation: mookLogoCursorBlink 1.15s steps(1, end) 1.05s infinite;
+  filter: drop-shadow(0 0 5px rgba(52, 211, 153, 0.35));
+}
+@keyframes mookLogoCursorBlink {
+  0%, 45% { opacity: 1; }
+  46%, 100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mook-logo-bg,
+  .mook-logo-prompt,
+  .mook-logo-char,
+  .mook-logo-cursor {
+    animation: none;
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}

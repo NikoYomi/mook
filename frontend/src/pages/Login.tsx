@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { withBase } from '../api/base'
+import MookLogo from '../components/MookLogo'
 import { useAuth } from '../store/auth'
 import { useI18n } from '../utils/i18n'
 import { MIN_PASSWORD_LEN } from '../utils/password'
@@ -85,12 +85,7 @@ export default function Login() {
       <div className="relative flex flex-1 items-center justify-center px-4 py-6 sm:py-10">
         <div className="w-full max-w-[400px]">
           <div className="mb-6 flex flex-col items-center gap-4 text-center sm:mb-8">
-            <img
-              src={withBase('/icon.png')}
-              alt="Mook"
-              className="h-16 w-16 rounded-2xl object-cover shadow-xl shadow-accent/15 ring-1 ring-line"
-              title="Mook"
-            />
+            <MookLogo className="h-28 w-28 drop-shadow-[0_18px_30px_rgba(16,185,129,0.22)] sm:h-32 sm:w-32" />
             <div>
               <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">Mook</h1>
               <p className="mt-1.5 text-sm text-soft">
