@@ -6,6 +6,7 @@ import { formatDateTimeSeconds, friendlyModelName } from '../../utils/command'
 import { AI_PROVIDERS, providerByBaseUrl } from '../../utils/aiProviders'
 import {
   CheckCircleIcon,
+  ChevronDownIcon,
   HistoryIcon,
   LoaderIcon,
   PencilIcon,
@@ -14,6 +15,70 @@ import {
   XIcon,
 } from '../../components/icons'
 import { SettingsCard, SettingsHeader } from './ui'
+
+function HistoryEntryRow({
+  entry: h,
+  onDelete,
+}: {
+  entry: AIHistoryEntry
+  onDelete: (id: number) => void
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const collapsible = h.prompt.length > 60 || h.prompt.includes('\n')
+  return (
+    <div className="rounded-xl border border-line bg-panel p-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="chip border-accent/20 bg-accent-dim/60 text-accent-bright">
+            {h.kind === 'command' ? '生成命令' : '日志分析'}
+          </span>
+          {h.context && (
+            <span className="chip max-w-full truncate text-faint" title={h.context}>
+              {h.context}
+            </span>
+          )}
+          <span className="font-mono text-[11px] text-faint">
+            {formatDateTimeSeconds(h.created_at)}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => onDelete(h.id)}
+          className="icon-btn h-6 w-6 shrink-0 hover:text-danger"
+          title="删除这条记录"
+          aria-label="删除这条记录"
+        >
+          <XIcon size={12} />
+        </button>
+      </div>
+      <p
+        className={`mt-2 whitespace-pre-wrap break-words text-[12px] leading-relaxed text-soft ${
+          collapsible && !expanded ? 'line-clamp-2' : ''
+        }`}
+      >
+        <span className="text-faint">提问：</span>
+        {h.prompt}
+      </p>
+      {collapsible && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="mt-1 inline-flex cursor-pointer items-center gap-0.5 text-[11px] font-medium text-faint transition-colors duration-150 hover:text-accent"
+        >
+          {expanded ? '收起' : '展开全文'}
+          <ChevronDownIcon
+            size={11}
+            className={`transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`}
+          />
+        </button>
+      )}
+      <div className="mt-1.5 max-h-28 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-line/70 bg-panel-2/60 px-2.5 py-2 text-[12px] leading-relaxed text-soft">
+        {h.response}
+      </div>
+    </div>
+  )
+}
 
 interface Props {
   showToast: (msg: string, type?: 'ok' | 'err') => void
@@ -552,39 +617,11 @@ export default function AiTab({ showToast }: Props) {
         ) : (
           <div className="max-h-[320px] space-y-2 overflow-y-auto pr-1">
             {history.map((h) => (
-              <div key={h.id} className="rounded-xl border border-line bg-panel p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <span className="chip border-accent/20 bg-accent-dim/60 text-accent-bright">
-                      {h.kind === 'command' ? '生成命令' : '日志分析'}
-                    </span>
-                    {h.context && (
-                      <span className="chip max-w-full truncate text-faint" title={h.context}>
-                        {h.context}
-                      </span>
-                    )}
-                    <span className="font-mono text-[11px] text-faint">
-                      {formatDateTimeSeconds(h.created_at)}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteHistory(h.id)}
-                    className="icon-btn h-6 w-6 shrink-0 hover:text-danger"
-                    title="删除这条记录"
-                    aria-label="删除这条记录"
-                  >
-                    <XIcon size={12} />
-                  </button>
-                </div>
-                <p className="mt-2 whitespace-pre-wrap break-words text-[12px] leading-relaxed text-soft">
-                  <span className="text-faint">提问：</span>
-                  {h.prompt}
-                </p>
-                <div className="mt-1.5 max-h-28 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-line/70 bg-panel-2/60 px-2.5 py-2 text-[12px] leading-relaxed text-soft">
-                  {h.response}
-                </div>
-              </div>
+              <HistoryEntryRow
+                key={h.id}
+                entry={h}
+                onDelete={(id) => void handleDeleteHistory(id)}
+              />
             ))}
           </div>
         )}

@@ -100,7 +100,6 @@ export default function Workspace() {
   const refreshAi = useAi((s) => s.refresh)
   const initCommands = useCommands((s) => s.init)
   const checkVersion = useVersion((s) => s.check)
-  const autoCheck = useVersion((s) => s.autoCheck)
   const versionInfo = useVersion((s) => s.info)
   const colorMode = useSettings((s) => s.colorMode)
   const cycleColorMode = useSettings((s) => s.cycleColorMode)
@@ -127,13 +126,12 @@ export default function Workspace() {
     initCommands()
   }, [initCommands])
 
-  // 登录后自动检查最新版本（可在设置 → 关于关闭），每 6 小时复查一次
+  // 登录后自动检查最新版本，每 6 小时复查一次
   useEffect(() => {
-    if (!autoCheck) return
     void checkVersion()
     const timer = window.setInterval(() => void checkVersion(), 6 * 60 * 60 * 1000)
     return () => window.clearInterval(timer)
-  }, [checkVersion, autoCheck])
+  }, [checkVersion])
 
   useEffect(() => {
     function onDocClick(e: MouseEvent) {

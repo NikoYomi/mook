@@ -12,20 +12,19 @@ import {
   TerminalIcon,
 } from '../../components/icons'
 import { SettingsCard, SettingsHeader } from './ui'
+import MookLogo from '../../components/MookLogo'
 
 export default function AboutTab() {
   const t = useI18n()
   const info = useVersion((s) => s.info)
   const loading = useVersion((s) => s.loading)
   const check = useVersion((s) => s.check)
-  const autoCheck = useVersion((s) => s.autoCheck)
-  const setAutoCheck = useVersion((s) => s.setAutoCheck)
   const hasUpdate = Boolean(info?.has_update && info?.latest)
   const current = info?.current ?? APP_VERSION
 
   useEffect(() => {
-    if (!info && !loading && autoCheck) void check()
-  }, [info, loading, check, autoCheck])
+    if (!info && !loading) void check()
+  }, [info, loading, check])
 
   return (
     <div className="space-y-4">
@@ -38,9 +37,7 @@ export default function AboutTab() {
       <SettingsCard>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-panel text-accent">
-              <TerminalIcon size={20} />
-            </span>
+            <MookLogo className="h-11 w-11 shrink-0" animated={false} />
             <div>
               <h2 className="font-display text-base font-semibold text-ink">Mook</h2>
               <p className="mt-0.5 text-[11px] text-faint">AI 驱动的自托管 SSH 终端</p>
@@ -98,34 +95,6 @@ export default function AboutTab() {
               </button>
             )}
           </div>
-        </div>
-        <div className="mt-4 flex items-center justify-between gap-3 border-t border-line/70 pt-4">
-          <div className="min-w-0">
-            <div className="text-[13px] font-medium text-ink">自动检查更新</div>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-soft">
-              启动及每 6 小时检查一次 GitHub 最新版本；关闭后不再自动请求，仍可手动检查
-            </p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={autoCheck}
-            aria-label="自动检查更新"
-            onClick={() => {
-              const next = !autoCheck
-              setAutoCheck(next)
-              if (next) void check(true)
-            }}
-            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full p-0.5 ring-1 ring-inset transition-colors duration-150 ${
-              autoCheck ? 'bg-accent ring-accent' : 'bg-raise ring-line-strong'
-            }`}
-          >
-            <span
-              className={`block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${
-                autoCheck ? 'translate-x-4' : 'translate-x-0'
-              }`}
-            />
-          </button>
         </div>
       </SettingsCard>
 

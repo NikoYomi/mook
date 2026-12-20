@@ -1,17 +1,23 @@
 type MookLogoProps = {
   className?: string
   title?: string
+  /** 是否播放进场动效；静态场景（设置页 / 顶栏）传 false */
+  animated?: boolean
 }
 
 /** Mook 标志（内联 SVG）：进场时提示符描边、逐字打出 mook、光标持续闪烁。 */
-export default function MookLogo({ className = 'h-24 w-24', title = 'Mook' }: MookLogoProps) {
+export default function MookLogo({
+  className = 'h-24 w-24',
+  title = 'Mook',
+  animated = true,
+}: MookLogoProps) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 256 256"
       role="img"
       aria-label={title}
-      className={`mook-logo ${className}`}
+      className={`mook-logo${animated ? '' : ' mook-logo-static'} ${className}`}
     >
       <title>{title}</title>
       <rect

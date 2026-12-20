@@ -66,6 +66,26 @@ export function formatDateTime(iso: string): string {
   return `${y}年${m}月${day}日 ${hh}:${mm}`
 }
 
+/** 把 ISO 时间格式化为相对时间（中文），用于卡片上的紧凑展示 */
+export function formatRelativeTime(iso: string): string {
+  if (!iso) return '-'
+  const d = new Date(iso)
+  const t = d.getTime()
+  if (Number.isNaN(t) || d.getFullYear() <= 1970) return '-'
+  const diff = Math.max(0, Date.now() - t)
+  const sec = Math.floor(diff / 1000)
+  if (sec < 60) return '刚刚'
+  const min = Math.floor(sec / 60)
+  if (min < 60) return `${min} 分钟前`
+  const hr = Math.floor(min / 60)
+  if (hr < 24) return `${hr} 小时前`
+  const day = Math.floor(hr / 24)
+  if (day < 30) return `${day} 天前`
+  const month = Math.floor(day / 30)
+  if (month < 12) return `${month} 个月前`
+  return `${Math.floor(day / 365)} 年前`
+}
+
 /** 格式化为「YYYY-MM-DD HH:mm:ss」（本地时区），用于审计日志等需要精确时间的场景 */
 export function formatDateTimeSeconds(iso: string): string {
   if (!iso) return '-'

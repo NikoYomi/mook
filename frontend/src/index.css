@@ -27,6 +27,26 @@
   --font-display: var(--font-sans);
 }
 
+/* 终端纹路配色：叠加在主题背景上的半透明纹理，白天 / 夜间自动切换 */
+:root {
+  --term-tex-ink: rgba(255, 255, 255, 0.85);
+  --term-tex-ink-soft: rgba(255, 255, 255, 0.55);
+  --term-tex-dot: rgba(148, 163, 184, 0.30);
+  --term-tex-line: rgba(255, 255, 255, 0.045);
+  --term-tex-beam: rgba(125, 211, 252, 0.06);
+  --term-tex-carbon-a: rgba(255, 255, 255, 0.055);
+  --term-tex-carbon-b: rgba(255, 255, 255, 0.035);
+}
+html[data-scheme='light'] {
+  --term-tex-ink: rgba(15, 23, 42, 0.62);
+  --term-tex-ink-soft: rgba(15, 23, 42, 0.42);
+  --term-tex-dot: rgba(15, 23, 42, 0.34);
+  --term-tex-line: rgba(15, 23, 42, 0.07);
+  --term-tex-beam: rgba(14, 116, 144, 0.09);
+  --term-tex-carbon-a: rgba(15, 23, 42, 0.075);
+  --term-tex-carbon-b: rgba(15, 23, 42, 0.04);
+}
+
 html,
 body,
 #root {
@@ -804,4 +824,12 @@ html[data-scheme='light'] .btn-primary {
     opacity: 1;
     stroke-dashoffset: 0;
   }
+}
+.mook-logo-static .mook-logo-bg,
+.mook-logo-static .mook-logo-prompt,
+.mook-logo-static .mook-logo-char,
+.mook-logo-static .mook-logo-cursor {
+  animation: none;
+  opacity: 1;
+  stroke-dashoffset: 0;
 }

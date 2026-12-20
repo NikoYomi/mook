@@ -265,6 +265,13 @@ export const GripVerticalIcon = (p: IconProps) => (
     <circle cx="15" cy="18" r="1" fill="currentColor" />
   </I>
 )
+export const MoreHorizontalIcon = (p: IconProps) => (
+  <I {...p}>
+    <circle cx="5" cy="12" r="1" fill="currentColor" />
+    <circle cx="12" cy="12" r="1" fill="currentColor" />
+    <circle cx="19" cy="12" r="1" fill="currentColor" />
+  </I>
+)
 
 
 export const SunIcon = (p: IconProps) => (

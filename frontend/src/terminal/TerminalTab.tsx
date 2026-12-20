@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Terminal } from 'xterm'
 import { FitAddon } from 'xterm-addon-fit'
 import { withBase } from '../api/base'
-import { AlertIcon, BracesIcon, CheckIcon, CopyIcon, LayersIcon, RefreshIcon } from '../components/icons'
+import { BracesIcon, CheckIcon, CopyIcon, LayersIcon, RefreshIcon } from '../components/icons'
 import { useI18n } from '../utils/i18n'
 import { copyText } from '../utils/clipboard'
 import { useSettings, resolveTheme, type ColorMode, type ThemeId } from '../store/settings'
-import { BACKGROUNDS, bgStyle, CYCLE_ORDER, XTERM_BG_CLASSIC, XTERM_BG_TEXTURE } from './backgrounds'
+import { BACKGROUNDS, bgStyle, CYCLE_ORDER, XTERM_BG_TRANSPARENT } from './backgrounds'
 
 // 错误/下载相关关键词 → 行文字标红
 const ERR_RE =
@@ -46,6 +46,68 @@ function hexToRgba(hex: string, alpha: number): string {
 
 function terminalAccent(theme: ThemeId, colorMode: ColorMode): { accent: string; bright: string } {
   return TERMINAL_ACCENTS[resolveTheme(theme, colorMode)] ?? TERMINAL_ACCENTS['native-dark']
+}
+
+// 终端前景色跟随各主题的文字色；背景透明，透出主题背景 + 可选纹路
+const TERMINAL_INK: Record<string, string> = {
+  'native-light': '#16181d',
+  'native-dark': '#eef2f7',
+  'claude-light': '#1f1e1d',
+  'claude-dark': '#f5f4ef',
+  'gpt-light': '#0d0d0d',
+  'gpt-dark': '#ececec',
+  'deepseek-light': '#0f1115',
+  'deepseek-dark': '#ededf0',
+}
+
+const ANSI_DARK = {
+  black: '#1e293b',
+  red: '#f87171',
+  yellow: '#fbbf24',
+  blue: '#60a5fa',
+  magenta: '#c084fc',
+  cyan: '#22d3ee',
+  white: '#e2e8f0',
+  brightBlack: '#64748b',
+  brightRed: '#fca5a5',
+  brightYellow: '#fcd34d',
+  brightBlue: '#93c5fd',
+  brightMagenta: '#d8b4fe',
+  brightCyan: '#67e8f9',
+  brightWhite: '#f8fafc',
+}
+
+const ANSI_LIGHT = {
+  black: '#0f172a',
+  red: '#b91c1c',
+  yellow: '#a16207',
+  blue: '#1d4ed8',
+  magenta: '#7e22ce',
+  cyan: '#0e7490',
+  white: '#94a3b8',
+  brightBlack: '#64748b',
+  brightRed: '#dc2626',
+  brightYellow: '#ca8a04',
+  brightBlue: '#2563eb',
+  brightMagenta: '#9333ea',
+  brightCyan: '#0891b2',
+  brightWhite: '#475569',
+}
+
+function terminalTheme(theme: ThemeId, colorMode: ColorMode) {
+  const resolved = resolveTheme(theme, colorMode)
+  const accent = terminalAccent(theme, colorMode)
+  const light = resolved.endsWith('-light')
+  return {
+    background: XTERM_BG_TRANSPARENT,
+    foreground: TERMINAL_INK[resolved] ?? '#e2e8f0',
+    cursor: accent.bright,
+    cursorAccent: light ? '#ffffff' : '#020617',
+    selectionBackground: hexToRgba(accent.accent, light ? 0.22 : 0.28),
+    ...(light ? ANSI_LIGHT : ANSI_DARK),
+    green: accent.accent,
+    brightGreen: accent.bright,
+  }
 }
 
 interface Props {
@@ -137,18 +199,7 @@ export default function TerminalTab({
       allowProposedApi: true,
       fontFamily: '"JetBrains Mono", "Cascadia Code", Consolas, "Courier New", monospace',
       allowTransparency: true,
-      theme: (() => {
-        const accent = terminalAccent(theme, colorMode)
-        return {
-          background: termBg === 'classic' ? XTERM_BG_CLASSIC : XTERM_BG_TEXTURE,
-          foreground: '#e2e8f0',
-          cursor: accent.bright,
-          cursorAccent: '#020617',
-          selectionBackground: hexToRgba(accent.accent, 0.28),
-          red: '#f87171',
-          green: accent.accent,
-        }
-      })(),
+      theme: terminalTheme(theme, colorMode),
       scrollback: 5000,
     })
     termRef.current = term
@@ -498,43 +549,17 @@ export default function TerminalTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverId, retry, tabKey, registerExec, unregisterExec])
 
-  // 主题 / 白天夜间切换：同步终端光标与选区颜色，不重建会话
+  // 主题 / 白天夜间切换：同步终端前景色、光标、选区与 ANSI 配色，不重建会话
   useEffect(() => {
     const term = termRef.current
     if (!term) return
-    const accent = terminalAccent(theme, colorMode)
-    term.options.theme = {
-      ...term.options.theme,
-      cursor: accent.bright,
-      selectionBackground: hexToRgba(accent.accent, 0.28),
-      green: accent.accent,
-    }
+    term.options.theme = terminalTheme(theme, colorMode)
     try {
       term.refresh(0, term.rows - 1)
     } catch {
       /* ignore */
     }
   }, [theme, colorMode])
-
-  // 背景切换：仅更新容器样式与 xterm 透明度，不重建会话
-  useEffect(() => {
-    const wrap = wrapRef.current
-    if (!wrap) return
-    const style = bgStyle(termBg, termBgImage)
-    Object.assign(wrap.style, style)
-    const term = termRef.current
-    if (term) {
-      term.options.theme = {
-        ...term.options.theme,
-        background: termBg === 'classic' ? XTERM_BG_CLASSIC : XTERM_BG_TEXTURE,
-      }
-      try {
-        term.refresh(0, term.rows - 1)
-      } catch {
-        /* ignore */
-      }
-    }
-  }, [termBg, termBgImage])
 
   const flexreset =
     'flex shrink-0 cursor-pointer items-center justify-center rounded-md bg-canvas/40 text-faint transition-colors duration-150 hover:bg-raise hover:text-ink'
@@ -567,7 +592,7 @@ export default function TerminalTab({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-line bg-panel/90 px-3">
+      <div className="relative flex h-9 shrink-0 items-center justify-between border-b border-line bg-panel/90 px-3">
         <div className="flex min-w-0 items-center gap-2 text-xs">
           <StatusDot status={status} />
           <span className="truncate font-medium text-soft">{serverName}</span>
@@ -588,7 +613,7 @@ export default function TerminalTab({
           <button
             onClick={cycleBackground}
             className={flexreset}
-            title={`切换终端背景（当前：${(BACKGROUNDS[termBg] as { name: string })?.name ?? termBg}）`}
+            title={`切换终端背景（当前：${termBg === 'image' ? '自定义图片' : BACKGROUNDS[termBg]?.name ?? termBg}）`}
             aria-label="切换终端背景"
           >
             <LayersIcon size={13} />
@@ -604,23 +629,18 @@ export default function TerminalTab({
               快捷键
             </button>
           )}
-          {status === 'closed' && (
-            <button
-              onClick={() => setRetry((r) => r + 1)}
-              className="btn-soft flex-none py-1 text-[11px]"
-              title="重新连接当前终端"
-            >
-              <RefreshIcon size={12} /> {t('retry')} 重新连接
-            </button>
-          )}
         </div>
+        {status === 'closed' && (
+          <button
+            type="button"
+            onClick={() => setRetry((r) => r + 1)}
+            title={error || '重新连接当前终端'}
+            className="absolute left-1/2 top-1/2 inline-flex h-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center gap-1 rounded-full border border-accent/35 bg-panel px-2.5 text-[11px] font-semibold text-accent-bright shadow-sm transition-colors duration-150 hover:border-accent/60 hover:bg-accent-dim active:scale-95"
+          >
+            <RefreshIcon size={12} /> 重新尝试！
+          </button>
+        )}
       </div>
-      {error && status === 'closed' && (
-        <div className="flex items-center gap-1.5 border-b border-danger/20 bg-danger-dim px-3 py-1.5 text-[11px] text-danger">
-          <AlertIcon size={12} className="shrink-0 text-danger" />
-          <span className="truncate">{error}</span>
-        </div>
-      )}
       {touch && kbOpen && (
         <div className="shrink-0 space-y-1 border-b border-line bg-panel/95 px-2 py-1.5">
           <div className="flex flex-wrap items-center gap-1">

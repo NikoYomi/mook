@@ -315,7 +315,7 @@ export default function GeneralTab({ showToast, onClose }: Props) {
       {/* 终端背景 */}
       <SettingsCard
         title="终端背景"
-        description="终端会话的默认背景，也可上传自定义图片"
+        description="纹路叠加在主题自带背景上，也可上传自定义图片覆盖整个背景"
         icon={<LayersIcon size={14} />}
       >
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -327,7 +327,7 @@ export default function GeneralTab({ showToast, onClose }: Props) {
                 key={id}
                 type="button"
                 onClick={() => setTermBg(id)}
-                title={`使用「${p.name}」作为终端背景`}
+                title={`使用「${p.name}」纹路`}
                 className={`relative cursor-pointer rounded-xl border p-1.5 text-left transition-colors duration-150 ${
                   active
                     ? 'border-accent/60 bg-accent-dim/30 ring-2 ring-accent/20'
@@ -336,7 +336,7 @@ export default function GeneralTab({ showToast, onClose }: Props) {
               >
                 <span
                   className="block h-16 w-full rounded-lg border border-line/80"
-                  style={bgStyle(id)}
+                  style={{ backgroundColor: 'var(--color-canvas)', ...bgStyle(id) }}
                 />
                 <span className="mt-1.5 flex items-center justify-between gap-1 px-0.5">
                   <span className="truncate text-[11px] font-medium text-soft">{p.name}</span>
