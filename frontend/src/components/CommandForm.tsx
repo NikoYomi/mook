@@ -128,12 +128,11 @@ export default function CommandForm({
     <Modal
       open={open}
       title={editing ? '编辑常用命令' : '添加常用命令'}
-      description="保存后点击运行，即可在终端中快速执行"
       onClose={onClose}
     >
       <div className="space-y-3">
         <label className="block">
-          <span className="label">名称 *</span>
+          <span className="label">名称</span>
           <div className="relative">
             <input
               value={name}
@@ -157,9 +156,6 @@ export default function CommandForm({
               )}
             </button>
           </div>
-          <span className="mt-1 block text-[11px] text-faint">
-            输入名称后点击右侧 ✨ 图标，AI 会把命令自动填入下方命令框（回车不会触发 AI）
-          </span>
         </label>
 
         {aiError && (
@@ -169,7 +165,7 @@ export default function CommandForm({
         )}
 
         <label className="block">
-          <span className="label">命令 *</span>
+          <span className="label">命令</span>
           <textarea
             value={command}
             onChange={(e) => setCommand(e.target.value)}
@@ -181,7 +177,7 @@ export default function CommandForm({
 
         <div>
           <label className="block">
-            <span className="label">分类（可选）</span>
+            <span className="label">分类</span>
             <input
               value={category}
               onChange={(e) => setCategory(e.target.value)}
@@ -191,7 +187,6 @@ export default function CommandForm({
           </label>
           {categories.length > 0 && (
             <div className="mt-2">
-              <div className="mb-1 text-[11px] text-faint">已有分类（点击选择，也可以直接在上方输入新分类）</div>
               <div className="flex flex-wrap gap-1.5">
                 {categories.map((cat) => {
                   const active = category.trim() === cat
@@ -233,7 +228,6 @@ export default function CommandForm({
                 通用
                 {scope === 'all' && <CheckCircleIcon size={13} />}
               </span>
-              <span className="mt-0.5 block text-[11px] text-faint">所有主机可见</span>
             </button>
             <button
               type="button"
@@ -249,16 +243,13 @@ export default function CommandForm({
                 指定主机
                 {scope === 'hosts' && <CheckCircleIcon size={13} />}
               </span>
-              <span className="mt-0.5 block text-[11px] text-faint">仅勾选的主机可见</span>
             </button>
           </div>
 
           {scope === 'hosts' && (
             <div className="mt-2 rounded-lg border border-line bg-canvas/40 p-2">
               {servers.length === 0 ? (
-                <p className="px-1 py-1.5 text-[11px] text-faint">
-                  还没有服务器，保存后该命令会显示为「未关联主机」，可在「命令」页重新分配
-                </p>
+                <p className="px-1 py-1.5 text-[11px] text-faint">还没有服务器，保存后可在「命令」页分配</p>
               ) : (
                 <div className="grid max-h-40 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
                   {servers.map((s) => {

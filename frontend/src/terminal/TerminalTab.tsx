@@ -5,7 +5,7 @@ import { withBase } from '../api/base'
 import { AlertIcon, BracesIcon, CheckIcon, CopyIcon, LayersIcon, RefreshIcon } from '../components/icons'
 import { useI18n } from '../utils/i18n'
 import { copyText } from '../utils/clipboard'
-import { useSettings } from '../store/settings'
+import { useSettings, resolveTheme, type ColorMode, type ThemeId } from '../store/settings'
 import { BACKGROUNDS, bgStyle, CYCLE_ORDER, XTERM_BG_CLASSIC, XTERM_BG_TEXTURE } from './backgrounds'
 
 // 错误/下载相关关键词 → 行文字标红
@@ -24,6 +24,29 @@ const stripAnsi = (s: string) =>
 const ANSI_LEAD_RE = /^(\r\n?|\x1b\[[0-9;?]*[A-Za-z])*/
 
 const isPrintable = (c: string) => /[\x20-\x7e]/.test(c)
+
+// 终端交互色跟随当前主题（光标 / ANSI 绿 / 选区），主题切换时同步更新
+const TERMINAL_ACCENTS: Record<string, { accent: string; bright: string }> = {
+  'native-light': { accent: '#15803d', bright: '#166534' },
+  'native-dark': { accent: '#10b981', bright: '#34d399' },
+  'claude-light': { accent: '#c96442', bright: '#a9482a' },
+  'claude-dark': { accent: '#d97757', bright: '#e89679' },
+  'gpt-light': { accent: '#10a37f', bright: '#0e8f6f' },
+  'gpt-dark': { accent: '#10a37f', bright: '#3ddc97' },
+  'deepseek-light': { accent: '#4d6bfe', bright: '#3964fe' },
+  'deepseek-dark': { accent: '#6799fe', bright: '#8aadff' },
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const h = hex.replace('#', '').trim()
+  const n = h.length === 6 ? parseInt(h, 16) : NaN
+  if (Number.isNaN(n)) return `rgba(16, 185, 129, ${alpha})`
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`
+}
+
+function terminalAccent(theme: ThemeId, colorMode: ColorMode): { accent: string; bright: string } {
+  return TERMINAL_ACCENTS[resolveTheme(theme, colorMode)] ?? TERMINAL_ACCENTS['native-dark']
+}
 
 interface Props {
   tabKey: number
@@ -79,6 +102,8 @@ export default function TerminalTab({
     setStickyAlt(false)
   }
 
+  const theme = useSettings((s) => s.theme)
+  const colorMode = useSettings((s) => s.colorMode)
   const termBg = useSettings((s) => s.termBg)
   const termBgImage = useSettings((s) => s.termBgImage)
   const setTermBg = useSettings((s) => s.setTermBg)
@@ -112,15 +137,18 @@ export default function TerminalTab({
       allowProposedApi: true,
       fontFamily: '"JetBrains Mono", "Cascadia Code", Consolas, "Courier New", monospace',
       allowTransparency: true,
-      theme: {
-        background: termBg === 'classic' ? XTERM_BG_CLASSIC : XTERM_BG_TEXTURE,
-        foreground: '#e2e8f0',
-        cursor: '#22c55e',
-        cursorAccent: '#020617',
-        selectionBackground: 'rgba(34, 197, 94, 0.25)',
-        red: '#f87171',
-        green: '#22c55e',
-      },
+      theme: (() => {
+        const accent = terminalAccent(theme, colorMode)
+        return {
+          background: termBg === 'classic' ? XTERM_BG_CLASSIC : XTERM_BG_TEXTURE,
+          foreground: '#e2e8f0',
+          cursor: accent.bright,
+          cursorAccent: '#020617',
+          selectionBackground: hexToRgba(accent.accent, 0.28),
+          red: '#f87171',
+          green: accent.accent,
+        }
+      })(),
       scrollback: 5000,
     })
     termRef.current = term
@@ -469,6 +497,24 @@ export default function TerminalTab({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverId, retry, tabKey, registerExec, unregisterExec])
+
+  // 主题 / 白天夜间切换：同步终端光标与选区颜色，不重建会话
+  useEffect(() => {
+    const term = termRef.current
+    if (!term) return
+    const accent = terminalAccent(theme, colorMode)
+    term.options.theme = {
+      ...term.options.theme,
+      cursor: accent.bright,
+      selectionBackground: hexToRgba(accent.accent, 0.28),
+      green: accent.accent,
+    }
+    try {
+      term.refresh(0, term.rows - 1)
+    } catch {
+      /* ignore */
+    }
+  }, [theme, colorMode])
 
   // 背景切换：仅更新容器样式与 xterm 透明度，不重建会话
   useEffect(() => {

@@ -43,14 +43,14 @@ export default function App() {
   }, [init])
 
   const theme = useSettings((s) => s.theme)
+  const colorMode = useSettings((s) => s.colorMode)
   useEffect(() => {
-    applyTheme(theme)
-    if (theme !== 'system') return
-    const mql = window.matchMedia('(prefers-color-scheme: light)')
-    const onChange = () => applyTheme(theme)
-    mql.addEventListener('change', onChange)
-    return () => mql.removeEventListener('change', onChange)
-  }, [theme])
+    applyTheme(theme, colorMode)
+    if (colorMode !== 'auto') return
+    // 自动模式：按本地时区在白天 / 夜间之间切换，每分钟检查一次
+    const timer = window.setInterval(() => applyTheme(theme, colorMode), 60_000)
+    return () => window.clearInterval(timer)
+  }, [theme, colorMode])
 
   // 移动端软键盘弹出/收起时同步可视视口高度，避免终端输入区被键盘遮挡
   useEffect(() => {

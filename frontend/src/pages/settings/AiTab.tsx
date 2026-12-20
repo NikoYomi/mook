@@ -265,7 +265,7 @@ export default function AiTab({ showToast }: Props) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <SettingsHeader
         title="AI 助手"
         description="配置 OpenAI 兼容接口，用于生成常用命令与分析日志"

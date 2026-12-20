@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../../api/client'
 import { useAuth } from '../../store/auth'
-import { useSettings, type ThemeMode } from '../../store/settings'
+import { useSettings, resolveScheme, type ThemeId } from '../../store/settings'
 import { BACKGROUNDS, CYCLE_ORDER, bgStyle } from '../../terminal/backgrounds'
 import { useI18n } from '../../utils/i18n'
 import { MIN_PASSWORD_LEN } from '../../utils/password'
@@ -22,16 +22,22 @@ import {
 } from '../../components/icons'
 import { SettingsCard, SettingsHeader } from './ui'
 
-const THEME_PREVIEWS: Record<ThemeMode, { bg: string; accent: string; ink: string }> = {
-  dark: { bg: '#0c1322', accent: '#22c55e', ink: '#eef2f8' },
-  light: { bg: '#ffffff', accent: '#15803d', ink: '#16181d' },
-  claude: { bg: '#faf9f5', accent: '#c96442', ink: '#1f1e1d' },
-  chatgpt: { bg: '#ffffff', accent: '#10a37f', ink: '#0d0d0d' },
-  deepseek: { bg: '#f7f9ff', accent: '#4d6bfe', ink: '#14203c' },
-  system: {
-    bg: 'linear-gradient(90deg,#0c1322 50%,#f4f5f8 50%)',
-    accent: '#22c55e',
-    ink: '#94a3b8',
+const THEME_PREVIEWS: Record<ThemeId, Record<'light' | 'dark', { bg: string; accent: string; ink: string }>> = {
+  native: {
+    light: { bg: '#ffffff', accent: '#15803d', ink: '#16181d' },
+    dark: { bg: '#0c121d', accent: '#10b981', ink: '#eef2f7' },
+  },
+  claude: {
+    light: { bg: '#faf9f5', accent: '#c96442', ink: '#1f1e1d' },
+    dark: { bg: '#262624', accent: '#d97757', ink: '#f5f4ef' },
+  },
+  gpt: {
+    light: { bg: '#ffffff', accent: '#10a37f', ink: '#0d0d0d' },
+    dark: { bg: '#2f2f2f', accent: '#10a37f', ink: '#ececec' },
+  },
+  deepseek: {
+    light: { bg: '#f9f8f7', accent: '#4d6bfe', ink: '#0f1115' },
+    dark: { bg: '#0a0a0c', accent: '#6799fe', ink: '#ededf0' },
   },
 }
 
@@ -59,6 +65,8 @@ export default function GeneralTab({ showToast, onClose }: Props) {
   const pwdBoxRef = useRef<HTMLDivElement>(null)
 
   const theme = useSettings((s) => s.theme)
+  const colorMode = useSettings((s) => s.colorMode)
+  const scheme = resolveScheme(colorMode)
   const english = useSettings((s) => s.english)
   const setTheme = useSettings((s) => s.setTheme)
   const setEnglish = useSettings((s) => s.setEnglish)
@@ -138,7 +146,7 @@ export default function GeneralTab({ showToast, onClose }: Props) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <SettingsHeader
         title={t('general')}
         description="账户安全、界面外观与终端显示偏好"
@@ -212,20 +220,21 @@ export default function GeneralTab({ showToast, onClose }: Props) {
           <div>
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[13px] font-medium text-ink">{t('theme')}</span>
-              <span className="text-[11px] text-faint">选择界面配色</span>
+              <span className="text-[11px] text-faint">
+                当前{scheme === 'dark' ? '夜间' : '白天'}
+                {colorMode === 'auto' ? '（自动）' : ''}
+              </span>
             </div>
-            <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {(
                 [
-                  { value: 'dark', label: t('themeDark') },
-                  { value: 'light', label: t('themeLight') },
+                  { value: 'native', label: '原生' },
                   { value: 'claude', label: 'Claude' },
-                  { value: 'chatgpt', label: 'ChatGPT' },
+                  { value: 'gpt', label: 'GPT' },
                   { value: 'deepseek', label: 'DeepSeek' },
-                  { value: 'system', label: t('themeSystem') },
-                ] as { value: ThemeMode; label: string }[]
+                ] as { value: ThemeId; label: string }[]
               ).map((opt) => {
-                const p = THEME_PREVIEWS[opt.value]
+                const p = THEME_PREVIEWS[opt.value][scheme]
                 const active = theme === opt.value
                 return (
                   <button

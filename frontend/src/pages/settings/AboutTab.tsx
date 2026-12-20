@@ -28,7 +28,7 @@ export default function AboutTab() {
   }, [info, loading, check, autoCheck])
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <SettingsHeader
         title={t('about')}
         description="版本信息与项目说明"

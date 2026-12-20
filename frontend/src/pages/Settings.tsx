@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Modal from '../components/Modal'
-import { useAuth } from '../store/auth'
-import { useVersion } from '../store/version'
 import { useI18n } from '../utils/i18n'
-import { APP_VERSION } from '../version'
 import {
   AlertIcon,
   CheckCircleIcon,
@@ -13,7 +10,6 @@ import {
   SettingsIcon,
   SparklesIcon,
   TerminalIcon,
-  UserIcon,
 } from '../components/icons'
 import GeneralTab from './settings/GeneralTab'
 import AiTab from './settings/AiTab'
@@ -31,9 +27,6 @@ interface Props {
 
 export default function SettingsModal({ open, initialTab = 'general', onClose }: Props) {
   const t = useI18n()
-  const user = useAuth((s) => s.user)
-  const versionInfo = useVersion((s) => s.info)
-  const hasUpdate = Boolean(versionInfo?.has_update && versionInfo?.latest)
   const [tab, setTab] = useState<SettingsTab>(initialTab)
 
   // 悬浮提示（2 秒自动消失）
@@ -64,13 +57,13 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
         open={open}
         title="设置"
         onClose={onClose}
-        width="2xl"
-        height="h-[720px]"
+        width="xl"
+        height="h-[640px]"
         bodyClassName="overflow-hidden p-0"
       >
         <div className="flex h-full min-h-0 flex-col sm:flex-row">
           {/* 子菜单：移动端自动换行全部可见，桌面端为左侧竖排 */}
-          <nav className="flex shrink-0 flex-wrap gap-1 border-b border-line p-2 sm:w-52 sm:flex-col sm:flex-nowrap sm:gap-0.5 sm:border-b-0 sm:border-r sm:bg-panel-2/40 sm:p-3">
+          <nav className="flex shrink-0 flex-wrap gap-1 border-b border-line p-2 sm:w-44 sm:flex-col sm:flex-nowrap sm:gap-0.5 sm:border-b-0 sm:border-r sm:bg-panel-2/40 sm:p-2.5">
             {menu.map((item) => {
               const Icon = item.icon
               const active = tab === item.key
@@ -80,7 +73,7 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
                   onClick={() => setTab(item.key)}
                   title={item.label}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex flex-1 basis-[calc(33.333%-0.25rem)] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-xs font-medium transition-colors duration-150 sm:flex-none sm:basis-auto sm:justify-start sm:gap-2.5 sm:rounded-xl sm:px-3 sm:py-2.5 sm:text-[13px] ${
+                  className={`flex flex-1 basis-[calc(33.333%-0.25rem)] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition-colors duration-150 sm:flex-none sm:basis-auto sm:justify-start sm:gap-2 sm:rounded-lg sm:px-2.5 sm:py-2 sm:text-[12.5px] ${
                     active
                       ? 'bg-accent-dim text-accent-bright'
                       : 'text-soft hover:bg-panel hover:text-ink'
@@ -91,31 +84,10 @@ export default function SettingsModal({ open, initialTab = 'general', onClose }:
                 </button>
               )
             })}
-            <div className="mt-auto hidden px-3 pb-1 pt-4 text-[11px] leading-relaxed text-faint sm:block">
-              <div className="flex items-center gap-1.5">
-                <UserIcon size={12} className="shrink-0" />
-                <span className="truncate">{user}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTab('about')}
-                className="mt-0.5 flex cursor-pointer items-center gap-1.5 text-left transition-colors duration-150 hover:text-soft"
-                title={hasUpdate ? `发现新版本 v${versionInfo?.latest}，点击查看` : '查看版本信息'}
-              >
-                <span>Mook v{versionInfo?.current ?? APP_VERSION}</span>
-                {hasUpdate && (
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-danger"
-                    role="img"
-                    aria-label="发现新版本"
-                  />
-                )}
-              </button>
-            </div>
           </nav>
 
           {/* 内容区：五个子页常驻挂载、CSS 显隐，切换子页不丢未保存输入 */}
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-7 sm:py-6">
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
             <div className={tab === 'general' ? 'block' : 'hidden'}>
               <GeneralTab showToast={showToast} onClose={onClose} />
             </div>

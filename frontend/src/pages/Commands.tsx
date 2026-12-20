@@ -22,6 +22,7 @@ export default function Commands() {
   const [query, setQuery] = useState('')
   const [hostFilter, setHostFilter] = useState('all')
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [editMode, setEditMode] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<CommandItem | null>(null)
   const [assignOpen, setAssignOpen] = useState(false)
@@ -155,6 +156,20 @@ export default function Commands() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            className={editMode ? 'btn-soft h-9 shrink-0' : 'btn-ghost shrink-0'}
+            onClick={() =>
+              setEditMode((v) => {
+                if (v) setSelected(new Set())
+                return !v
+              })
+            }
+            title={editMode ? '退出编辑模式' : '打开编辑模式：显示勾选框与编辑 / 删除按钮'}
+            aria-pressed={editMode}
+          >
+            <PencilIcon size={14} /> {editMode ? '完成' : '编辑'}
+          </button>
+          <button
+            type="button"
             className="btn-ghost shrink-0"
             onClick={() => void reload()}
             disabled={loading}
@@ -208,7 +223,7 @@ export default function Commands() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
-        {selected.size > 0 && (
+        {editMode && selected.size > 0 && (
           <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-accent/30 bg-accent-dim/40 px-3 py-2">
             <span className="text-xs font-medium text-accent-bright">已选 {selected.size} 项</span>
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
@@ -285,15 +300,17 @@ export default function Commands() {
           </div>
         ) : (
           <div className="space-y-2.5">
-            <label className="flex cursor-pointer items-center gap-2 px-1 text-[12px] text-soft">
-              <input
-                type="checkbox"
-                checked={allSelected}
-                onChange={toggleAll}
-                className="shrink-0"
-              />
-              全选当前列表（{filtered.length} 条）
-            </label>
+            {editMode && (
+              <label className="flex cursor-pointer items-center gap-2 px-1 text-[12px] text-soft">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={toggleAll}
+                  className="shrink-0"
+                />
+                全选当前列表（{filtered.length} 条）
+              </label>
+            )}
             <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
               {filtered.map((c) => {
                 const hostOnly = c.scope === 'hosts'
@@ -305,14 +322,16 @@ export default function Commands() {
                       checked ? 'border-accent/50 bg-accent-dim/20' : 'border-line'
                     }`}
                   >
-                    <div className="flex items-start gap-3">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleSelect(c.id)}
-                        className="mt-1 shrink-0"
-                        aria-label={`选择 ${c.name}`}
-                      />
+                    <div className={`flex items-start ${editMode ? 'gap-3' : ''}`}>
+                      {editMode && (
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleSelect(c.id)}
+                          className="mt-1 shrink-0"
+                          aria-label={`选择 ${c.name}`}
+                        />
+                      )}
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {c.pinned && (
@@ -342,29 +361,31 @@ export default function Commands() {
                           {c.command}
                         </pre>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <button
-                          type="button"
-                          className="icon-btn h-8 w-8"
-                          title="编辑"
-                          aria-label={`编辑 ${c.name}`}
-                          onClick={() => {
-                            setEditing(c)
-                            setFormOpen(true)
-                          }}
-                        >
-                          <PencilIcon size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn h-8 w-8 hover:text-danger"
-                          title="删除"
-                          aria-label={`删除 ${c.name}`}
-                          onClick={() => void handleDelete(c)}
-                        >
-                          <TrashIcon size={14} />
-                        </button>
-                      </div>
+                      {editMode && (
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            className="icon-btn h-8 w-8"
+                            title="编辑"
+                            aria-label={`编辑 ${c.name}`}
+                            onClick={() => {
+                              setEditing(c)
+                              setFormOpen(true)
+                            }}
+                          >
+                            <PencilIcon size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn h-8 w-8 hover:text-danger"
+                            title="删除"
+                            aria-label={`删除 ${c.name}`}
+                            onClick={() => void handleDelete(c)}
+                          >
+                            <TrashIcon size={14} />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </li>
                 )

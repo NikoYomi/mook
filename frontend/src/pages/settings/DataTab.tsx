@@ -144,7 +144,7 @@ export default function DataTab({ showToast }: Props) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <SettingsHeader
         title="数据管理"
         description="备份与还原服务器、AI 设置与常用命令"

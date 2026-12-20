@@ -1,45 +1,42 @@
 import { useEffect, useRef } from 'react'
 
 /**
- * 深色主题背景：深蓝夜空 + 三层飘动星尘 + 偶尔的流星（Canvas 2D）。
+ * 深色主题背景：深空曜石灰夜空 + 星尘 + 偶尔流星（Canvas 2D）。
  *
- * - 只在 html[data-theme='dark'] 下绘制；亮色 / Claude / ChatGPT / DeepSeek 主题不显示。
- * - 星点：熄灭 → 慢慢亮起（白）→ 最亮（绿）→ 变白 → 熄灭，循环；同时自然飘动 + 轻微摆动。
- * - 分布：均匀随机 + 局部星团，疏密有变化；三层不同大小 / 亮度 / 速度 / 视差。
- * - 流星：每隔几秒随机出现一颗，斜向划过，带渐隐尾迹。
+ * - 仅在「原生 · 夜间」（html[data-theme='native'][data-scheme='dark']）下绘制；其他主题 / 白天不显示。
+ * - 星点：熄灭 → 白色亮起 → 最亮微青绿 → 变白 → 熄灭；缓慢漂移 + 轻微摆动。
+ * - 性能：近景柔光用 32×32 离屏 Sprite 绘制，全程不使用 shadowBlur。
+ * - 星团占比降到约 28%，绿色插值上限 0.55，整体保持冷白 / 冰青，不抢 UI 的戏。
+ * - 流星：12–24 秒一颗，只保留细长尾迹（无头部大圆点、无阴影）。
  * - 尊重 prefers-reduced-motion；页面隐藏时暂停；纯装饰，不拦截交互。
  */
 
 interface StarLayer {
   count: number
   size: [number, number]
-  /** 最亮时的最大不透明度 */
   alpha: number
-  /** 漂移速度（px/s，范围） */
   drift: [number, number]
-  /** 摆动幅度（px）与角速度（rad/s，范围） */
   sway: [number, number]
   swaySpeed: [number, number]
-  /** 闪烁周期（秒，范围） */
   twinkle: [number, number]
-  /** 鼠标视差系数（px） */
   parallax: number
-  /** 最亮时柔光半径（0 表示不发光） */
-  glow: number
+  sprite: boolean
 }
 
 const LAYERS: StarLayer[] = [
-  // 远景：极小，慢速闪烁
-  { count: 140, size: [0.35, 0.8], alpha: 0.55, drift: [1.2, 3.0], sway: [3, 7], swaySpeed: [0.35, 0.7], twinkle: [4.5, 8.5], parallax: 4, glow: 0 },
-  // 中景：淡绿 / 青白，缓慢漂移
-  { count: 64, size: [0.6, 1.25], alpha: 0.75, drift: [2.2, 4.8], sway: [4, 10], swaySpeed: [0.4, 0.8], twinkle: [3.6, 7.0], parallax: 10, glow: 0 },
-  // 近景：稍大，带一点柔光
-  { count: 20, size: [1.0, 1.9], alpha: 0.95, drift: [3.5, 6.5], sway: [6, 14], swaySpeed: [0.45, 0.9], twinkle: [3.0, 5.8], parallax: 17, glow: 6 },
+  // 远景：小、暗、慢
+  { count: 110, size: [0.45, 0.85], alpha: 0.45, drift: [1.0, 2.4], sway: [3, 6], swaySpeed: [0.3, 0.6], twinkle: [5.0, 9.0], parallax: 3, sprite: false },
+  // 中景
+  { count: 48, size: [0.7, 1.25], alpha: 0.65, drift: [1.8, 3.8], sway: [4, 9], swaySpeed: [0.35, 0.7], twinkle: [4.0, 7.5], parallax: 8, sprite: false },
+  // 近景：少量，用离屏柔光 Sprite
+  { count: 16, size: [1.1, 1.75], alpha: 0.85, drift: [2.8, 5.2], sway: [5, 12], swaySpeed: [0.4, 0.8], twinkle: [3.6, 6.4], parallax: 14, sprite: true },
 ]
 
-// 颜色：低亮时冷白 → 最亮时绿色
-const WHITE: [number, number, number] = [228, 240, 255]
-const GREEN: [number, number, number] = [74, 222, 128]
+// 冷白 ↔ 翡翠绿（test02）
+const WHITE: [number, number, number] = [226, 238, 252]
+const EMERALD: [number, number, number] = [52, 211, 153]
+const GREEN_MIX_MAX = 0.55
+const CLUSTER_RATIO = 0.28
 
 interface Star {
   x: number
@@ -62,14 +59,12 @@ interface Shooter {
   age: number
   maxAge: number
   len: number
-  width: number
 }
 
 function rand(min: number, max: number): number {
   return min + Math.random() * (max - min)
 }
 
-/** Box-Muller 正态分布（用于星团散点） */
 function gaussian(): number {
   let u = 0
   let v = 0
@@ -79,8 +74,7 @@ function gaussian(): number {
 }
 
 function makeStars(layer: StarLayer, scale: number, w: number, h: number): Star[] {
-  const count = Math.max(4, Math.round(layer.count * scale))
-  // 每层 4–7 个随机星团：一部分星星聚集在星团附近，其余均匀散落
+  const count = Math.max(6, Math.round(layer.count * scale))
   const clusters = Array.from({ length: 4 + Math.floor(Math.random() * 4) }, () => ({
     x: Math.random(),
     y: Math.random(),
@@ -90,7 +84,7 @@ function makeStars(layer: StarLayer, scale: number, w: number, h: number): Star[
   for (let i = 0; i < count; i += 1) {
     let x: number
     let y: number
-    if (Math.random() < 0.55) {
+    if (Math.random() < CLUSTER_RATIO) {
       const c = clusters[Math.floor(Math.random() * clusters.length)]
       x = (((c.x + gaussian() * c.r) % 1) + 1) % 1
       y = (((c.y + gaussian() * c.r) % 1) + 1) % 1
@@ -116,36 +110,11 @@ function makeStars(layer: StarLayer, scale: number, w: number, h: number): Star[
   return stars
 }
 
-/**
- * 闪烁包络：0 → 1 → 0，带一小段熄灭间隙。
- * 周期内前 15% 与后 15% 熄灭，中间 70% 平滑亮起再熄灭。
- */
+/** 闪烁包络：0 → 1 → 0，周期前 15% 与后 15% 熄灭，中间 70% 平滑亮起再熄灭。 */
 function twinkleEnvelope(phase: number): number {
   const p = (phase - 0.15) / 0.7
   if (p <= 0 || p >= 1) return 0
-  const s = Math.sin(Math.PI * p)
-  return Math.pow(s, 1.5)
-}
-
-function spawnShooter(w: number, h: number): Shooter {
-  const fromLeft = Math.random() < 0.5
-  // 与水平线夹角 18°–42°，斜向下划过
-  const angle = (Math.PI / 180) * rand(18, 42)
-  const speed = rand(900, 1400)
-  const dx = fromLeft ? Math.cos(angle) : -Math.cos(angle)
-  const dy = Math.sin(angle)
-  const startX = fromLeft ? rand(-60, w * 0.22) : rand(w * 0.78, w + 60)
-  const startY = rand(-30, h * 0.42)
-  return {
-    x: startX,
-    y: startY,
-    vx: dx * speed,
-    vy: dy * speed,
-    age: 0,
-    maxAge: rand(0.75, 1.35),
-    len: rand(130, 240),
-    width: rand(1.4, 2.2),
-  }
+  return Math.pow(Math.sin(Math.PI * p), 1.6)
 }
 
 export default function BackgroundFX() {
@@ -158,6 +127,23 @@ export default function BackgroundFX() {
     if (!ctx) return
 
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+
+    // 离屏 32×32 柔光 Sprite：替代每帧 shadowBlur（更高性能，也不糊边）
+    const spriteSize = 32
+    const glowSprite = document.createElement('canvas')
+    glowSprite.width = spriteSize
+    glowSprite.height = spriteSize
+    const sctx = glowSprite.getContext('2d')
+    if (sctx) {
+      const grad = sctx.createRadialGradient(16, 16, 0, 16, 16, 16)
+      grad.addColorStop(0, 'rgba(235, 248, 255, 0.95)')
+      grad.addColorStop(0.22, 'rgba(167, 243, 208, 0.45)')
+      grad.addColorStop(0.6, 'rgba(16, 185, 129, 0.10)')
+      grad.addColorStop(1, 'rgba(16, 185, 129, 0)')
+      sctx.fillStyle = grad
+      sctx.fillRect(0, 0, spriteSize, spriteSize)
+    }
+
     let w = 0
     let h = 0
     let raf = 0
@@ -169,10 +155,12 @@ export default function BackgroundFX() {
     let stars: Star[][] = []
     let shooters: Shooter[] = []
     let sinceShooter = 0
-    let nextShooterIn = rand(1.5, 4.0)
+    let nextShooterIn = rand(8, 16)
     let running = false
 
-    const isDark = () => document.documentElement.dataset.theme === 'dark'
+    const isActive = () =>
+      document.documentElement.dataset.theme === 'native' &&
+      document.documentElement.dataset.scheme === 'dark'
 
     const build = () => {
       w = window.innerWidth
@@ -181,59 +169,63 @@ export default function BackgroundFX() {
       canvas.width = Math.max(1, Math.round(w * dpr))
       canvas.height = Math.max(1, Math.round(h * dpr))
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const scale = Math.min(1.6, Math.max(0.55, (w * h) / (1440 * 900)))
+      const scale = Math.min(1.4, Math.max(0.6, (w * h) / (1440 * 900)))
       stars = LAYERS.map((layer) => makeStars(layer, scale, w, h))
       shooters = []
     }
 
+    const spawnShooter = (): Shooter => {
+      const fromLeft = Math.random() < 0.5
+      const angle = (Math.PI / 180) * rand(20, 38)
+      const speed = rand(820, 1250)
+      return {
+        x: fromLeft ? rand(-40, w * 0.25) : rand(w * 0.75, w + 40),
+        y: rand(-20, h * 0.35),
+        vx: (fromLeft ? Math.cos(angle) : -Math.cos(angle)) * speed,
+        vy: Math.sin(angle) * speed,
+        age: 0,
+        maxAge: rand(0.75, 1.25),
+        len: rand(120, 210),
+      }
+    }
+
     const drawShooters = (dt: number) => {
       for (let i = shooters.length - 1; i >= 0; i -= 1) {
-        const s = shooters[i]
-        s.age += dt
-        if (s.age >= s.maxAge) {
+        const sh = shooters[i]
+        sh.age += dt
+        if (sh.age >= sh.maxAge) {
           shooters.splice(i, 1)
           continue
         }
-        s.x += s.vx * dt
-        s.y += s.vy * dt
-        if (s.x < -300 || s.x > w + 300 || s.y > h + 300) {
+        sh.x += sh.vx * dt
+        sh.y += sh.vy * dt
+        if (sh.x < -300 || sh.x > w + 300 || sh.y > h + 300) {
           shooters.splice(i, 1)
           continue
         }
-        const t = s.age / s.maxAge
+        const t = sh.age / sh.maxAge
         const alpha = t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85
         if (alpha <= 0) continue
-        const speed = Math.hypot(s.vx, s.vy) || 1
-        const ux = s.vx / speed
-        const uy = s.vy / speed
-        const tailX = s.x - ux * s.len
-        const tailY = s.y - uy * s.len
-        const grad = ctx.createLinearGradient(s.x, s.y, tailX, tailY)
-        grad.addColorStop(0, `rgba(236, 250, 255, ${0.98 * alpha})`)
-        grad.addColorStop(0.25, `rgba(150, 240, 195, ${0.62 * alpha})`)
-        grad.addColorStop(1, 'rgba(74, 222, 128, 0)')
-        ctx.strokeStyle = grad
-        ctx.lineWidth = s.width
+        const spd = Math.hypot(sh.vx, sh.vy) || 1
+        const tailX = sh.x - (sh.vx / spd) * sh.len
+        const tailY = sh.y - (sh.vy / spd) * sh.len
+        const g = ctx.createLinearGradient(sh.x, sh.y, tailX, tailY)
+        g.addColorStop(0, `rgba(235, 248, 255, ${0.85 * alpha})`)
+        g.addColorStop(0.3, `rgba(52, 211, 153, ${0.38 * alpha})`)
+        g.addColorStop(1, 'rgba(16, 185, 129, 0)')
+        ctx.strokeStyle = g
+        ctx.lineWidth = 1.4
         ctx.lineCap = 'round'
-        ctx.shadowBlur = 10
-        ctx.shadowColor = `rgba(120, 240, 190, ${0.6 * alpha})`
         ctx.beginPath()
-        ctx.moveTo(s.x, s.y)
+        ctx.moveTo(sh.x, sh.y)
         ctx.lineTo(tailX, tailY)
         ctx.stroke()
-        // 头部亮点
-        ctx.beginPath()
-        ctx.arc(s.x, s.y, s.width * 1.1, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(240, 255, 250, ${0.95 * alpha})`
-        ctx.fill()
-        ctx.shadowBlur = 0
       }
     }
 
     const draw = (now: number, dt: number) => {
       const tSec = now / 1000
       if (!reduced) {
-        // 视差平滑跟随鼠标
         const k = Math.min(1, dt * 2.5)
         px += (tx - px) * k
         py += (ty - py) * k
@@ -255,16 +247,9 @@ export default function BackgroundFX() {
             if (star.y < 0) star.y += 1
             if (star.y >= 1) star.y -= 1
           }
-          // 闪烁周期：熄灭 → 白色亮起 → 最亮绿色 → 变白 → 熄灭
           const phase = (tSec / star.twinkleDur + star.twinklePhase) % 1
           const e = twinkleEnvelope(phase)
-          if (e <= 0.004) continue
-          // 颜色：白 ↔ 绿，随亮度插值（最亮时绿色，亮起/熄灭过程偏白）
-          const r = Math.round(WHITE[0] + (GREEN[0] - WHITE[0]) * e)
-          const g = Math.round(WHITE[1] + (GREEN[1] - WHITE[1]) * e)
-          const b = Math.round(WHITE[2] + (GREEN[2] - WHITE[2]) * e)
-          const alpha = layer.alpha * e
-          // 自然飘动：基础漂移 + 缓慢正弦摆动
+          if (e <= 0.01) continue
           let sx = 0
           let sy = 0
           if (!reduced) {
@@ -277,28 +262,32 @@ export default function BackgroundFX() {
           let y = (star.y * spanY + oy + sy) % spanY
           if (y < 0) y += spanY
           y -= margin
-          if (layer.glow > 0) {
-            ctx.shadowBlur = layer.glow * (0.4 + 0.6 * e)
-            ctx.shadowColor = `rgba(${GREEN[0]},${GREEN[1]},${GREEN[2]},${0.55 * e})`
+
+          if (layer.sprite) {
+            const size = star.r * 9.5
+            ctx.globalAlpha = layer.alpha * e
+            ctx.drawImage(glowSprite, x - size / 2, y - size / 2, size, size)
+            ctx.globalAlpha = 1
           } else {
-            ctx.shadowBlur = 0
-            ctx.shadowColor = 'transparent'
+            // 峰值最高仅插值 0.55，保证整体冷白 / 冰青、不抢戏
+            const mix = e * GREEN_MIX_MAX
+            const r = Math.round(WHITE[0] + (EMERALD[0] - WHITE[0]) * mix)
+            const g = Math.round(WHITE[1] + (EMERALD[1] - WHITE[1]) * mix)
+            const b = Math.round(WHITE[2] + (EMERALD[2] - WHITE[2]) * mix)
+            ctx.beginPath()
+            ctx.arc(x, y, star.r, 0, Math.PI * 2)
+            ctx.fillStyle = `rgba(${r},${g},${b},${layer.alpha * e})`
+            ctx.fill()
           }
-          ctx.beginPath()
-          ctx.arc(x, y, star.r, 0, Math.PI * 2)
-          ctx.fillStyle = `rgba(${r},${g},${b},${alpha})`
-          ctx.fill()
         }
       }
-      ctx.shadowBlur = 0
 
-      // 偶尔的流星
       if (!reduced && dt > 0) {
         sinceShooter += dt
-        if (sinceShooter >= nextShooterIn && shooters.length < 2) {
-          shooters.push(spawnShooter(w, h))
+        if (sinceShooter >= nextShooterIn && shooters.length < 1) {
+          shooters.push(spawnShooter())
           sinceShooter = 0
-          nextShooterIn = rand(6, 13)
+          nextShooterIn = rand(12, 24)
         }
         drawShooters(dt)
       }
@@ -314,12 +303,11 @@ export default function BackgroundFX() {
 
     const start = () => {
       if (running) return
-      if (!isDark()) {
+      if (!isActive()) {
         ctx.clearRect(0, 0, w, h)
         return
       }
       if (reduced) {
-        // 减少动态：只画一帧静态星尘（固定时间，不漂移不闪烁）
         draw(12_000, 0)
         return
       }
@@ -357,7 +345,7 @@ export default function BackgroundFX() {
     }
 
     const observer = new MutationObserver(() => {
-      if (isDark()) start()
+      if (isActive()) start()
       else stop()
     })
 
@@ -366,7 +354,7 @@ export default function BackgroundFX() {
     window.addEventListener('resize', onResize)
     window.addEventListener('pointermove', onPointer, { passive: true })
     document.addEventListener('visibilitychange', onVisibility)
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-scheme'] })
 
     return () => {
       stop()

@@ -5,6 +5,7 @@ import { useAuth } from '../store/auth'
 import { useAi } from '../store/ai'
 import { useCommands } from '../store/commands'
 import { useVersion } from '../store/version'
+import { useSettings } from '../store/settings'
 import { useI18n } from '../utils/i18n'
 import Servers from '../pages/Servers'
 import type { SettingsTab } from '../pages/Settings'
@@ -20,9 +21,11 @@ import {
   ChevronDownIcon,
   CommandIcon,
   HistoryIcon,
-  GithubIcon,
   LogOutIcon,
+  MoonIcon,
   ServerIcon,
+  SunIcon,
+  ThemeAutoIcon,
   SettingsIcon,
   TerminalIcon,
   UserIcon,
@@ -99,6 +102,10 @@ export default function Workspace() {
   const checkVersion = useVersion((s) => s.check)
   const autoCheck = useVersion((s) => s.autoCheck)
   const versionInfo = useVersion((s) => s.info)
+  const colorMode = useSettings((s) => s.colorMode)
+  const cycleColorMode = useSettings((s) => s.cycleColorMode)
+  const colorModeLabel = colorMode === 'light' ? '白天' : colorMode === 'dark' ? '夜间' : '自动'
+  const nextColorModeLabel = colorMode === 'light' ? '夜间' : colorMode === 'dark' ? '自动' : '白天'
   const [closedNotice, setClosedNotice] = useState<string | null>(null)
   const view = viewOf(pathname)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -226,13 +233,18 @@ export default function Workspace() {
             {menuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-[calc(100%+8px)] z-50 min-w-[12rem] overflow-hidden whitespace-nowrap rounded-xl border border-line bg-panel shadow-2xl shadow-black/50"
+                className="absolute right-0 top-[calc(100%+8px)] z-50 w-56 overflow-hidden rounded-2xl border border-line bg-panel p-1.5 shadow-2xl shadow-black/50"
               >
-                <div className="border-b border-line px-3.5 py-3">
-                  <div className="truncate text-[13px] font-medium text-ink">{user}</div>
-                  <div className="mt-0.5 text-xs text-faint">{t('admin')}</div>
+                <div className="flex items-center gap-2.5 px-2 pb-2.5 pt-2">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-accent/20 bg-accent-dim text-accent">
+                    <UserIcon size={14} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13px] font-semibold leading-tight text-ink">{user}</div>
+                    <div className="mt-0.5 text-[11px] leading-tight text-faint">{t('admin')}</div>
+                  </div>
                 </div>
-                <div className="p-1">
+                <div className="space-y-0.5 border-t border-line px-0.5 pt-1.5">
                   <button
                     role="menuitem"
                     onClick={() => {
@@ -241,43 +253,42 @@ export default function Workspace() {
                       setSettingsOpen(true)
                     }}
                     title={t('settings')}
-                    className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-soft transition-colors duration-150 hover:bg-panel-2 hover:text-ink"
+                    className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-[12.5px] text-soft transition-colors duration-150 hover:bg-panel-2 hover:text-ink"
                   >
-                    <SettingsIcon size={15} />
+                    <SettingsIcon size={14} />
                     {t('settings')}
                   </button>
                   <button
                     role="menuitem"
                     onClick={handleLogout}
                     title={t('logout')}
-                    className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-soft transition-colors duration-150 hover:bg-danger-dim hover:text-danger"
+                    className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-[12.5px] text-soft transition-colors duration-150 hover:bg-danger-dim hover:text-danger"
                   >
-                    <LogOutIcon size={15} />
+                    <LogOutIcon size={14} />
                     {t('logout')}
                   </button>
                 </div>
-                <a
-                  href="https://github.com/NikoYomi/mook"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="打开 Mook GitHub 项目主页"
-                  className="flex items-center justify-between gap-2 border-t border-line px-3.5 py-2 text-[11px] text-faint transition-colors duration-150 hover:bg-panel-2 hover:text-ink"
-                >
-                  <span className="flex items-center gap-1.5">
-                    Mook v{versionInfo?.current ?? APP_VERSION}
-                    {versionInfo?.has_update && versionInfo.latest ? (
-                      <span
-                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-danger"
-                        title={`发现新版本 v${versionInfo.latest}`}
-                        aria-label={`发现新版本 v${versionInfo.latest}`}
-                      />
-                    ) : null}
-                  </span>
-                  <GithubIcon size={12} className="shrink-0 opacity-60" />
-                </a>
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={cycleColorMode}
+            title={`当前：${colorModeLabel} · 点击切换为${nextColorModeLabel}主题`}
+            aria-label={`外观模式：${colorModeLabel}，点击切换为${nextColorModeLabel}`}
+            className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-panel-2/60 px-2 text-[13px] text-soft transition-colors duration-150 hover:border-line-strong hover:text-ink"
+            data-color-mode={colorMode}
+          >
+            {colorMode === 'light' ? (
+              <SunIcon size={14} />
+            ) : colorMode === 'dark' ? (
+              <MoonIcon size={14} />
+            ) : (
+              <ThemeAutoIcon size={14} />
+            )}
+            <span className="hidden sm:inline">{colorModeLabel}</span>
+          </button>
         </div>
       </header>
 
@@ -320,6 +331,45 @@ export default function Workspace() {
           </Suspense>
         )}
       </main>
+
+      <footer className="flex shrink-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 border-t border-line/70 px-4 py-1.5 text-[11px] leading-5 text-faint">
+        <span>
+          © 2025 - 2026{' '}
+          <a
+            href="https://github.com/NikoYomi"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="transition-colors duration-150 hover:text-ink"
+          >
+            NikoYomi
+          </a>
+        </span>
+        <span className="opacity-40" aria-hidden="true">·</span>
+        <a
+          href="https://github.com/NikoYomi/mook"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="打开 Mook GitHub 项目主页"
+          className="transition-colors duration-150 hover:text-ink"
+        >
+          Mook v{versionInfo?.current ?? APP_VERSION}
+        </a>
+        {versionInfo?.has_update && versionInfo.latest ? (
+          <>
+            <span className="opacity-40" aria-hidden="true">·</span>
+            <a
+              href={versionInfo.release_url || 'https://github.com/NikoYomi/mook/releases'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 text-danger transition-opacity duration-150 hover:opacity-80"
+              title={`发现新版本 v${versionInfo.latest}`}
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-danger" aria-hidden="true" />
+              发现新版本 v{versionInfo.latest}
+            </a>
+          </>
+        ) : null}
+      </footer>
 
       {settingsOpen && (
         <Suspense fallback={null}>

@@ -145,7 +145,7 @@ export default function KeysTab({ showToast, active }: Props) {
   const scopes = scopeDefs.length > 0 ? scopeDefs : FALLBACK_SCOPES
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <SettingsHeader
         title="访问密钥"
         description="创建访问密钥，供外部 Agent 通过 API 管理你的 VPS"

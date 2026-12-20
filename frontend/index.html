@@ -3,34 +3,68 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#05080f" />
+    <meta name="theme-color" content="#0B100E" />
     <meta name="description" content="Mook - AI 驱动的自托管 SSH 终端与服务器管理工具" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
     <link rel="icon" type="image/png" sizes="256x256" href="icon-256px.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="icon-256px.png" />
     <title>Mook · AI SSH 终端</title>
     <script>
-      // 首屏前应用主题，避免亮色/暗色闪烁
+      // 首屏前应用主题，避免白天 / 夜间闪烁（与 store/settings.ts 的解析逻辑一致）
       ;(function () {
         try {
           var raw = localStorage.getItem('mook.settings')
-          var theme = 'dark'
+          var theme = 'native'
+          var colorMode = 'auto'
           if (raw) {
             var data = JSON.parse(raw)
-            if (data && data.state && data.state.theme) theme = data.state.theme
+            var st = data && data.state ? data.state : {}
+            var map = {
+              dark: ['native', 'dark'],
+              light: ['native', 'light'],
+              system: ['native', 'auto'],
+              claude: ['claude', 'light'],
+              chatgpt: ['gpt', 'light'],
+              deepseek: ['deepseek', 'light'],
+              native: ['native', 'auto'],
+              gpt: ['gpt', 'light'],
+            }
+            if (st.colorMode === 'light' || st.colorMode === 'dark' || st.colorMode === 'auto') {
+              theme = st.theme || 'native'
+              colorMode = st.colorMode
+            } else if (typeof st.theme === 'string' && map[st.theme]) {
+              theme = map[st.theme][0]
+              colorMode = map[st.theme][1]
+            }
           }
-          var resolved =
-            theme === 'system'
-              ? window.matchMedia('(prefers-color-scheme: light)').matches
+          var validThemes = { native: 1, claude: 1, gpt: 1, deepseek: 1 }
+          if (!validThemes[theme]) theme = 'native'
+          var hour = new Date().getHours()
+          var scheme =
+            colorMode === 'light' || colorMode === 'dark'
+              ? colorMode
+              : hour >= 6 && hour < 18
                 ? 'light'
                 : 'dark'
-              : theme
-          document.documentElement.dataset.theme = resolved
-          var colors = { dark: '#05080f', light: '#f4f5f8', claude: '#faf9f5', chatgpt: '#ffffff', deepseek: '#f7f9ff' }
+          var root = document.documentElement
+          root.dataset.theme = theme
+          root.dataset.scheme = scheme
+          root.style.colorScheme = scheme
+          var colors = {
+            'native-light': '#f4f5f8',
+            'native-dark': '#060911',
+            'claude-light': '#faf9f5',
+            'claude-dark': '#1f1e1d',
+            'gpt-light': '#ffffff',
+            'gpt-dark': '#212121',
+            'deepseek-light': '#f9f8f7',
+            'deepseek-dark': '#0a0a0c',
+          }
           var meta = document.querySelector('meta[name="theme-color"]')
-          if (meta) meta.setAttribute('content', colors[resolved] || '#05080f')
+          if (meta) meta.setAttribute('content', colors[theme + '-' + scheme] || '#f4f5f8')
         } catch (e) {
-          document.documentElement.dataset.theme = 'dark'
+          document.documentElement.dataset.theme = 'native'
+          document.documentElement.dataset.scheme = 'dark'
         }
       })()
     </script>
