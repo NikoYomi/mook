@@ -15,7 +15,7 @@
 set -u
 
 LOG="${TRIM_TEMP_LOGFILE:-/dev/null}"
-IMAGE="nikoyomi/mook:0.5.2"
+IMAGE="nikoyomi/mook:0.5.3"
 
 log() {
   echo "[mook][install_callback] $*" >> "$LOG" 2>/dev/null || true
