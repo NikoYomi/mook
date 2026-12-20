@@ -4,7 +4,7 @@
   <img src="frontend/public/icon.png" alt="Mook" width="120" />
 </p>
 
-[![Version](https://img.shields.io/badge/version-v0.6.0-34c759.svg)](https://github.com/NikoYomi/mook)
+[![Version](https://img.shields.io/badge/version-v0.6.1-34c759.svg)](https://github.com/NikoYomi/mook)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](#-license)
 [![Architecture](https://img.shields.io/badge/arch-amd64%20%7C%20arm64-informational.svg)](#-docker-%E9%83%A8%E7%BD%B2)
 [![Docker](https://img.shields.io/badge/docker-ghcr.io/nikoyomi/mook-2496ED.svg)](#-docker-%E9%83%A8%E7%BD%B2)
@@ -21,7 +21,7 @@ Mook 是一个**自托管**的服务器运维工作台：把 Web SSH 终端、�
 - **浏览器即终端**：基于 xterm.js 的 Web SSH，多标签并行会话、自动重连、原生复制粘贴
 - **AI 写在骨子里**：对接 OpenAI 兼容接口，支持大模型辅助
 
-**当前版本：v0.6.0** 
+**当前版本：v0.6.1** 
 
 > 📖 **完整使用介绍**：[Mook —— 免费开源的自托管 AI 中端页面](https://blog.snty.de/archives/mookmian-fei-kai-yuan-de-aizhong-duan-ye-mian)
 
@@ -291,10 +291,21 @@ export MOOK_API_KEY=mk_你的密钥
 - ✅ v0.5.5 —— 深蓝磨砂卡片 / 自动更新开关与检测修复 / 审计命令框等宽 / 终端默认本机筛选
 - ✅ v0.5.6 —— 4 主题 × 白天/夜间（DeepSeek 新暗色）/ 顶栏外观切换与页脚 / 设置与命令页优化
 - ✅ v0.6.0 —— 全新图标（完整 Logo + 单字母 favicon）/ 登录页放大动态 Logo / 顶栏外观按钮改为纯图标
+- ✅ v0.6.1 —— 服务器卡片改版（悬停操作 / 拖拽动画 / 复制 IP）/ 终端背景改为主题纹路 / 断开重试提示居中 / 细节优化
 
 ---
 
 ## 📄 更新日志
+
+### v0.6.1
+
+**界面细节与终端体验优化**
+
+- 服务器卡片改版：标签、认证方式、相对连接时间与紧凑「连接」按钮；桌面端悬停才显示复制 IP、拖拽手柄与 ⋯ 菜单（上移 / 下移 / 编辑 / 删除），触屏设备常驻显示；拖拽排序带实时让位动画与虚线落点提示；复制按钮只复制纯 IP
+- 终端背景改为主题纹路：系统自带 8 款（「无纹路」及圆点 / 电路板 / 星空 / 深海 / 晚霞 / 霓虹 / 碳纤）仅作为半透明纹路叠加在主题自带背景上，不再自带底色；终端前景与 ANSI 配色随主题白天 / 夜间切换；仅上传的自定义图片覆盖整个背景
+- 终端断开提示：`重新尝试！` 按钮居中显示在终端顶部状态栏（名称与切换背景按钮之间）；移除顶栏原重试 / 重新连接按钮与错误条
+- 设置 → 关于：Logo 更新为新版 Mook 图标；移除「自动检查更新」开关与说明，固定为启动时及每 6 小时自动检查
+- AI 沟通历史：长提问默认折叠为 2 行，可展开全文 / 收起
 
 ### v0.6.0
 
