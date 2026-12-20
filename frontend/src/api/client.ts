@@ -148,6 +148,7 @@ export interface VersionInfo {
   has_update: boolean
   release_url?: string
   published_at?: string
+  release_notes?: string
   checked_at: number
   error?: string
 }

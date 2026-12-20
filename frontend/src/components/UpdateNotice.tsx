@@ -1,4 +1,5 @@
 import Modal from './Modal'
+import AiMarkdown from './AiMarkdown'
 import type { VersionInfo } from '../api/client'
 import { ArrowUpIcon, GithubIcon } from './icons'
 
@@ -55,7 +56,7 @@ export default function UpdateNotice({
       title={`发现新版本 v${info.latest}`}
       description="GitHub 上已发布新的 Mook 版本"
       onClose={onClose}
-      width="md"
+      width="lg"
     >
       <div className="space-y-4">
         <div className="flex items-center justify-center gap-4 rounded-xl border border-accent/25 bg-accent-dim/50 px-4 py-4">
@@ -73,8 +74,18 @@ export default function UpdateNotice({
         </div>
         <p className="text-[12px] leading-relaxed text-soft">
           {info.published_at ? `发布时间：${info.published_at.slice(0, 10)}。` : ''}
-          本次更新内容与安装包请前往 GitHub Release 查看；Docker 用户拉取新镜像即可升级。
+          {info.release_notes
+            ? 'Docker 用户拉取新镜像即可升级，也可以前往 GitHub Release 查看安装包。'
+            : '本次更新内容与安装包请前往 GitHub Release 查看；Docker 用户拉取新镜像即可升级。'}
         </p>
+        {info.release_notes ? (
+          <div className="rounded-xl border border-line bg-panel-2/50 p-3">
+            <div className="mb-1.5 text-[11px] font-medium text-faint">更新内容</div>
+            <div className="max-h-64 overflow-y-auto pr-1">
+              <AiMarkdown text={info.release_notes} />
+            </div>
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line/70 pt-4">
           <button
             type="button"

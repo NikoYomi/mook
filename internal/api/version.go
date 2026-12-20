@@ -21,13 +21,14 @@ const (
 )
 
 type versionCheck struct {
-	Current     string `json:"current"`
-	Latest      string `json:"latest"`
-	HasUpdate   bool   `json:"has_update"`
-	ReleaseURL  string `json:"release_url,omitempty"`
-	PublishedAt string `json:"published_at,omitempty"`
-	CheckedAt   int64  `json:"checked_at"`
-	Error       string `json:"error,omitempty"`
+	Current      string `json:"current"`
+	Latest       string `json:"latest"`
+	HasUpdate    bool   `json:"has_update"`
+	ReleaseURL   string `json:"release_url,omitempty"`
+	PublishedAt  string `json:"published_at,omitempty"`
+	ReleaseNotes string `json:"release_notes,omitempty"`
+	CheckedAt    int64  `json:"checked_at"`
+	Error        string `json:"error,omitempty"`
 }
 
 // compareVersions compares dotted numeric versions (x.y.z); returns >0 when a > b.
@@ -112,6 +113,7 @@ func (s *Server) handleVersionCheck(w http.ResponseWriter, r *http.Request) {
 					TagName     string `json:"tag_name"`
 					HTMLURL     string `json:"html_url"`
 					PublishedAt string `json:"published_at"`
+					Body        string `json:"body"`
 				}
 				if derr := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&rel); derr != nil {
 					err = derr
@@ -126,6 +128,12 @@ func (s *Server) handleVersionCheck(w http.ResponseWriter, r *http.Request) {
 				info.ReleaseURL = rel.HTMLURL
 				info.PublishedAt = rel.PublishedAt
 				info.HasUpdate = compareVersions(latest, version.Version) > 0
+				// 更新说明（GitHub Release 正文）；过长时截断，避免响应过大
+				notes := strings.TrimSpace(rel.Body)
+				if r := []rune(notes); len(r) > 6000 {
+					notes = string(r[:6000]) + "…"
+				}
+				info.ReleaseNotes = notes
 			}()
 		}
 	}

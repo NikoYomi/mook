@@ -53,6 +53,7 @@ async function browserCheck(current: string): Promise<VersionInfo | null> {
       tag_name?: string
       html_url?: string
       published_at?: string
+      body?: string
     }
     const latest = String(rel.tag_name ?? '').replace(/^v/i, '')
     if (!latest) return null
@@ -62,6 +63,7 @@ async function browserCheck(current: string): Promise<VersionInfo | null> {
       has_update: isNewer(latest, current),
       release_url: rel.html_url || '',
       published_at: rel.published_at || '',
+      release_notes: (rel.body || '').trim(),
       checked_at: Math.floor(Date.now() / 1000),
     }
   } catch {

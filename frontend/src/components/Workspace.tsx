@@ -20,6 +20,7 @@ import {
   ChevronDownIcon,
   CommandIcon,
   HistoryIcon,
+  GithubIcon,
   LogOutIcon,
   ServerIcon,
   SettingsIcon,
@@ -255,9 +256,25 @@ export default function Workspace() {
                     {t('logout')}
                   </button>
                 </div>
-                <div className="border-t border-line px-3.5 py-2 text-[11px] text-faint">
-                  Mook v{versionInfo?.current ?? APP_VERSION}
-                </div>
+                <a
+                  href="https://github.com/NikoYomi/mook"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="打开 Mook GitHub 项目主页"
+                  className="flex items-center justify-between gap-2 border-t border-line px-3.5 py-2 text-[11px] text-faint transition-colors duration-150 hover:bg-panel-2 hover:text-ink"
+                >
+                  <span className="flex items-center gap-1.5">
+                    Mook v{versionInfo?.current ?? APP_VERSION}
+                    {versionInfo?.has_update && versionInfo.latest ? (
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-danger"
+                        title={`发现新版本 v${versionInfo.latest}`}
+                        aria-label={`发现新版本 v${versionInfo.latest}`}
+                      />
+                    ) : null}
+                  </span>
+                  <GithubIcon size={12} className="shrink-0 opacity-60" />
+                </a>
               </div>
             )}
           </div>
