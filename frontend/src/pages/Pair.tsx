@@ -133,8 +133,8 @@ export default function Pair() {
   }
 
   return (
-    <div className="relative flex h-full flex-col overflow-x-hidden overflow-y-auto bg-canvas">
-      <div className="pointer-events-none fixed inset-0" aria-hidden="true">
+    <div className="relative z-10 flex h-full flex-col overflow-x-hidden overflow-y-auto bg-app">
+      <div className="bg-decor pointer-events-none fixed inset-0" aria-hidden="true">
         <div className="absolute left-1/2 top-[-260px] h-[520px] w-[820px] max-w-[120vw] -translate-x-1/2 rounded-full bg-accent/10 blur-3xl" />
         <div
           className="absolute inset-0 opacity-[0.05]"

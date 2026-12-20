@@ -58,7 +58,7 @@ export default function Login() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center bg-canvas">
+      <div className="relative z-10 flex h-full items-center justify-center bg-app">
         <div className="flex flex-col items-center gap-3">
           <LoaderIcon size={22} className="animate-spin text-accent" />
           <span className="text-sm text-soft">正在加载…</span>
@@ -68,9 +68,9 @@ export default function Login() {
   }
 
   return (
-    <div className="relative flex h-full flex-col overflow-x-hidden overflow-y-auto bg-canvas">
+    <div className="relative z-10 flex h-full flex-col overflow-x-hidden overflow-y-auto bg-app">
       {/* 背景装饰 */}
-      <div className="pointer-events-none fixed inset-0" aria-hidden="true">
+      <div className="bg-decor pointer-events-none fixed inset-0" aria-hidden="true">
         <div className="absolute left-1/2 top-[-260px] h-[520px] w-[820px] max-w-[120vw] -translate-x-1/2 rounded-full bg-accent/10 blur-3xl" />
         <div
           className="absolute inset-0 opacity-[0.05]"

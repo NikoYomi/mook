@@ -144,7 +144,7 @@ export default function Workspace() {
   }
 
   return (
-    <div className="flex h-full flex-col bg-canvas">
+    <div className="relative z-10 flex h-full flex-col bg-app">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-panel focus:px-3 focus:py-2 focus:text-[13px] focus:text-ink focus:shadow-xl"

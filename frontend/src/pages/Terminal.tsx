@@ -397,7 +397,7 @@ export default function Terminal({ serverId }: { serverId?: string }) {
   )
 
   return (
-    <div className="flex h-full flex-col bg-canvas">
+    <div className="relative flex h-full flex-col bg-app">
       {/* 标签栏 */}
       <div className="flex h-11 shrink-0 items-stretch border-b border-line/80 bg-panel/50">
         <div className="flex shrink-0 items-center border-r border-line px-2">

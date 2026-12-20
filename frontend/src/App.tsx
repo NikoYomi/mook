@@ -5,11 +5,12 @@ import { useSettings, applyTheme } from './store/settings'
 import Login from './pages/Login'
 import Pair from './pages/Pair'
 import Workspace from './components/Workspace'
+import BackgroundFX from './components/BackgroundFX'
 import { LoaderIcon, TerminalIcon } from './components/icons'
 
 function FullScreenLoader() {
   return (
-    <div className="flex h-full items-center justify-center bg-canvas">
+    <div className="relative z-10 flex h-full items-center justify-center bg-app">
       <div className="flex flex-col items-center gap-4">
         <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-accent/20 bg-accent-dim text-accent">
           <TerminalIcon size={24} />
@@ -69,10 +70,13 @@ export default function App() {
   }, [])
 
   return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/pair" element={<RequireAuth><Pair /></RequireAuth>} />
-      <Route path="/*" element={<RequireAuth><Workspace /></RequireAuth>} />
-    </Routes>
+    <>
+      <BackgroundFX />
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/pair" element={<RequireAuth><Pair /></RequireAuth>} />
+        <Route path="/*" element={<RequireAuth><Workspace /></RequireAuth>} />
+      </Routes>
+    </>
   )
 }
