@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	versionCacheTTL      = 30 * time.Minute
+	versionCacheTTL      = 5 * time.Minute
 	versionErrorCacheTTL = time.Minute
 	defaultUpdateURL     = "https://api.github.com/repos/NikoYomi/mook/releases/latest"
 )

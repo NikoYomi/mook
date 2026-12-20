@@ -225,52 +225,39 @@ export default function Audit() {
                 const ok = e.status === 'ok'
                 return (
                   <li key={e.id} className="rounded-xl border border-line bg-panel p-3.5 sm:p-4">
-                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                      <div className="flex min-w-0 items-start gap-3">
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                          ok ? 'bg-accent-dim text-accent' : 'bg-danger-dim text-danger'
+                        }`}
+                      >
+                        <Icon size={15} />
+                      </span>
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                        <span className="text-[13px] font-semibold text-ink">{meta.label}</span>
                         <span
-                          className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                            ok ? 'bg-accent-dim text-accent' : 'bg-danger-dim text-danger'
+                          className={`chip ${
+                            ok
+                              ? 'border-accent/25 bg-accent-dim text-accent-bright'
+                              : 'border-danger/25 bg-danger-dim text-danger'
                           }`}
                         >
-                          <Icon size={15} />
+                          {ok ? '成功' : '失败'}
                         </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[13px] font-semibold text-ink">{meta.label}</span>
-                            <span
-                              className={`chip ${
-                                ok
-                                  ? 'border-accent/25 bg-accent-dim text-accent-bright'
-                                  : 'border-danger/25 bg-danger-dim text-danger'
-                              }`}
-                            >
-                              {ok ? '成功' : '失败'}
-                            </span>
-                            {e.server_name && (
-                              <span className="chip max-w-full truncate" title={e.server_name}>
-                                <ServerIcon size={11} className="shrink-0 text-faint" />{' '}
-                                {e.server_name}
-                              </span>
-                            )}
-                            <span
-                              className="chip max-w-full truncate"
-                              title={`${e.key_name || `密钥 #${e.key_id}`}（${e.key_prefix}…）`}
-                            >
-                              <KeyIcon size={11} className="shrink-0 text-faint" />{' '}
-                              {e.key_name || `密钥 #${e.key_id}`}
-                            </span>
-                          </div>
-                          {e.detail && (
-                            <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-line/70 bg-canvas/60 px-2.5 py-2 font-mono text-[12px] leading-relaxed text-soft">
-                              {e.detail}
-                            </pre>
-                          )}
-                          {e.error && (
-                            <p className="mt-1.5 break-words text-[11px] text-danger">{e.error}</p>
-                          )}
-                        </div>
+                        {e.server_name && (
+                          <span className="chip max-w-full truncate" title={e.server_name}>
+                            <ServerIcon size={11} className="shrink-0 text-faint" /> {e.server_name}
+                          </span>
+                        )}
+                        <span
+                          className="chip max-w-full truncate"
+                          title={`${e.key_name || `密钥 #${e.key_id}`}（${e.key_prefix}…）`}
+                        >
+                          <KeyIcon size={11} className="shrink-0 text-faint" />{' '}
+                          {e.key_name || `密钥 #${e.key_id}`}
+                        </span>
                       </div>
-                      <div className="flex shrink-0 items-center gap-2 pl-11 text-[11px] text-faint sm:flex-col sm:items-end sm:gap-1 sm:pl-0">
+                      <div className="flex shrink-0 flex-col items-end gap-0.5 text-[11px] text-faint">
                         <span className="font-mono text-soft">
                           {formatDateTimeSeconds(e.created_at)}
                         </span>
@@ -279,6 +266,12 @@ export default function Audit() {
                         )}
                       </div>
                     </div>
+                    {e.detail && (
+                      <pre className="mt-2.5 w-full max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-line/70 bg-canvas/60 px-2.5 py-2 font-mono text-[12px] leading-relaxed text-soft">
+                        {e.detail}
+                      </pre>
+                    )}
+                    {e.error && <p className="mt-1.5 break-words text-[11px] text-danger">{e.error}</p>}
                   </li>
                 )
               })}

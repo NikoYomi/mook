@@ -79,7 +79,15 @@ export default function AboutTab() {
             ) : loading ? (
               <span className="text-[11px] text-faint">正在检查更新…</span>
             ) : info?.latest ? (
-              <span className="text-[11px] text-faint">已是最新版本</span>
+              <button
+                type="button"
+                onClick={() => void check(true)}
+                disabled={loading}
+                title="点击重新检查更新"
+                className="cursor-pointer text-[11px] text-faint underline-offset-2 transition-colors duration-150 hover:text-soft hover:underline disabled:opacity-50"
+              >
+                {loading ? '正在检查更新…' : '已是最新版本 · 重新检查'}
+              </button>
             ) : (
               <button
                 type="button"
@@ -103,14 +111,18 @@ export default function AboutTab() {
             role="switch"
             aria-checked={autoCheck}
             aria-label="自动检查更新"
-            onClick={() => setAutoCheck(!autoCheck)}
-            className={`relative h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-150 ${
-              autoCheck ? 'bg-accent' : 'border border-line-strong bg-raise'
+            onClick={() => {
+              const next = !autoCheck
+              setAutoCheck(next)
+              if (next) void check(true)
+            }}
+            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full p-0.5 ring-1 ring-inset transition-colors duration-150 ${
+              autoCheck ? 'bg-accent ring-accent' : 'bg-raise ring-line-strong'
             }`}
           >
             <span
-              className={`absolute top-0.5 h-4 w-4 rounded-full bg-panel shadow transition-transform duration-150 ${
-                autoCheck ? 'translate-x-[18px]' : 'translate-x-0.5'
+              className={`block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${
+                autoCheck ? 'translate-x-4' : 'translate-x-0'
               }`}
             />
           </button>

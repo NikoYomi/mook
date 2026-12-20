@@ -24,13 +24,13 @@ export default function CommonCommands({ onRun, serverId }: Props) {
   const { commands, add, update, remove, use, togglePin } = useCommands()
   const servers = useServers((s) => s.servers)
   const [query, setQuery] = useState('')
-  const [scopeFilter, setScopeFilter] = useState<'all' | 'host' | 'global'>('all')
+  const [scopeFilter, setScopeFilter] = useState<'all' | 'host' | 'global'>('host')
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<CommandItem | null>(null)
   const { toast, showToast } = useToast(2000)
 
   useEffect(() => {
-    setScopeFilter('all')
+    setScopeFilter('host')
   }, [serverId])
 
   const serverName = (id: number) => servers.find((s) => s.id === id)?.name
