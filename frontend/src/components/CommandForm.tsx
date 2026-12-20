@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Modal from './Modal'
 import { useServers } from '../store/servers'
+import { useCommands } from '../store/commands'
 import { api } from '../api/client'
 import { extractCommand } from '../utils/command'
 import type { CommandItem, CommandScope } from '../store/commands'
@@ -28,6 +29,18 @@ export default function CommandForm({
 }) {
   const servers = useServers((s) => s.servers)
   const loadServers = useServers((s) => s.load)
+  const commands = useCommands((s) => s.commands)
+  const categories = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          commands
+            .map((c) => (c.category ?? '').trim())
+            .filter((c) => c !== ''),
+        ),
+      ).sort((a, b) => a.localeCompare(b, 'zh-CN')),
+    [commands],
+  )
   const [name, setName] = useState('')
   const [command, setCommand] = useState('')
   const [category, setCategory] = useState('')
@@ -166,15 +179,42 @@ export default function CommandForm({
           />
         </label>
 
-        <label className="block">
-          <span className="label">分类（可选）</span>
-          <input
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="input"
-            placeholder="例如：系统 / 网络 / 日志"
-          />
-        </label>
+        <div>
+          <label className="block">
+            <span className="label">分类（可选）</span>
+            <input
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="input"
+              placeholder="例如：系统 / 网络 / 日志"
+            />
+          </label>
+          {categories.length > 0 && (
+            <div className="mt-2">
+              <div className="mb-1 text-[11px] text-faint">已有分类（点击选择，也可以直接在上方输入新分类）</div>
+              <div className="flex flex-wrap gap-1.5">
+                {categories.map((cat) => {
+                  const active = category.trim() === cat
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCategory(active ? '' : cat)}
+                      aria-pressed={active}
+                      className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] transition-colors duration-150 ${
+                        active
+                          ? 'border-accent/50 bg-accent-dim text-accent-bright'
+                          : 'border-line bg-panel-2/60 text-soft hover:border-line-strong hover:text-ink'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+        </div>
 
         <div>
           <span className="label">适用范围</span>

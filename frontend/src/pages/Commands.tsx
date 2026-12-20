@@ -294,7 +294,7 @@ export default function Commands() {
               />
               全选当前列表（{filtered.length} 条）
             </label>
-            <ul className="space-y-2.5">
+            <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
               {filtered.map((c) => {
                 const hostOnly = c.scope === 'hosts'
                 const checked = selected.has(c.id)

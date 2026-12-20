@@ -141,8 +141,8 @@ export default function Audit() {
         </div>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line/70 px-4 py-2.5 sm:px-6">
-        <div className="relative w-full min-w-0 sm:w-auto sm:max-w-xs sm:flex-1">
+      <div className="flex shrink-0 flex-col gap-2 border-b border-line/70 px-4 py-2.5 sm:flex-row sm:items-center sm:px-6">
+        <div className="relative w-full min-w-0 sm:flex-1">
           <SearchIcon
             size={14}
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"
@@ -158,7 +158,7 @@ export default function Audit() {
         <select
           value={action}
           onChange={(e) => setAction(e.target.value)}
-          className="input h-9 w-auto min-w-0 flex-1 cursor-pointer py-1.5 pr-8 text-base sm:flex-none sm:text-[13px]"
+          className="input h-9 w-full min-w-0 cursor-pointer py-1.5 pr-8 text-base sm:flex-1 sm:text-[13px]"
           aria-label="按操作类型筛选"
         >
           <option value="">全部操作</option>
@@ -170,7 +170,7 @@ export default function Audit() {
         <select
           value={serverId}
           onChange={(e) => setServerId(e.target.value)}
-          className="input h-9 w-auto min-w-0 flex-1 cursor-pointer py-1.5 pr-8 text-base sm:flex-none sm:text-[13px]"
+          className="input h-9 w-full min-w-0 cursor-pointer py-1.5 pr-8 text-base sm:flex-1 sm:text-[13px]"
           aria-label="按服务器筛选"
         >
           <option value="">全部服务器</option>

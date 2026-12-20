@@ -113,9 +113,9 @@ export default function CommonCommands({ onRun, serverId }: Props) {
         <div className="flex shrink-0 items-center gap-1 border-b border-line px-3 py-1.5">
           {(
             [
-              { key: 'all', label: '全部' },
               { key: 'host', label: '本机' },
               { key: 'global', label: '通用' },
+              { key: 'all', label: '全部' },
             ] as const
           ).map((f) => (
             <button
