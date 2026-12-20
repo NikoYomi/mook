@@ -4,7 +4,7 @@
   <img src="frontend/public/icon.png" alt="Mook" width="120" />
 </p>
 
-[![Version](https://img.shields.io/badge/version-v0.5.5-34c759.svg)](https://github.com/NikoYomi/mook)
+[![Version](https://img.shields.io/badge/version-v0.5.6-34c759.svg)](https://github.com/NikoYomi/mook)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](#-license)
 [![Architecture](https://img.shields.io/badge/arch-amd64%20%7C%20arm64-informational.svg)](#-docker-%E9%83%A8%E7%BD%B2)
 [![Docker](https://img.shields.io/badge/docker-ghcr.io/nikoyomi/mook-2496ED.svg)](#-docker-%E9%83%A8%E7%BD%B2)
@@ -21,7 +21,7 @@ Mook 是一个**自托管**的服务器运维工作台：把 Web SSH 终端、�
 - **浏览器即终端**：基于 xterm.js 的 Web SSH，多标签并行会话、自动重连、原生复制粘贴
 - **AI 写在骨子里**：对接 OpenAI 兼容接口，支持大模型辅助
 
-**当前版本：v0.5.5** 
+**当前版本：v0.5.6** 
 
 > 📖 **完整使用介绍**：[Mook —— 免费开源的自托管 AI 中端页面](https://blog.snty.de/archives/mookmian-fei-kai-yuan-de-aizhong-duan-ye-mian)
 
@@ -289,10 +289,21 @@ export MOOK_API_KEY=mk_你的密钥
 - ✅ v0.5.3 —— 深色主题背景优化（深蓝夜空 + 闪烁星尘 + 偶尔流星）/ 终端、命令页与审计页细节优化
 - ✅ v0.5.4 —— 更新弹窗直接显示更新内容 / 账户菜单版本号红点与项目链接
 - ✅ v0.5.5 —— 深蓝磨砂卡片 / 自动更新开关与检测修复 / 审计命令框等宽 / 终端默认本机筛选
+- ✅ v0.5.6 —— 4 主题 × 白天/夜间（DeepSeek 新暗色）/ 顶栏外观切换与页脚 / 设置与命令页优化
 
 ---
 
 ## 📄 更新日志
+
+### v0.5.6
+
+**主题体系重构与界面优化**
+
+- 主题改为 4 个主题 × 白天/夜间：**原生**（白天亮色 / 夜间深蓝夜空 + 翡翠绿）、**Claude**（暖米白 / 暖炭底 + 珊瑚橙）、**GPT**（白底 / ChatGPT 深灰 + OpenAI 绿）、**DeepSeek**（中性纸底 / 近黑底 + 冷蓝光）；旧设置自动迁移
+- 顶栏最右侧新增单个外观按钮：点击循环 **自动 → 白天 → 夜间**（自动按本地时区 06:00–17:59 为白天，其余为夜间）
+- 全局页脚：© 2025 - 2026 NikoYomi · Mook 版本号（链接 GitHub，检测到更新时显示提醒）
+- 界面精简：设置弹窗更紧凑；账户菜单重排；常用命令表单去掉多余说明与标签星号；命令管理页新增「编辑 / 完成」开关，默认隐藏勾选框与编辑/删除按钮
+- 终端光标 / 选区 / ANSI 绿随主题动态变化；星尘与流星仅在「原生 · 夜间」显示
 
 ### v0.5.5
 

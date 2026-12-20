@@ -108,7 +108,7 @@ npm run dev
 - AI 端到端（真实 API Key）未做完整实测（仅接口级验证）
 - Docker 镜像在真实 Docker 环境未做运行验证（CI 构建已通过）
 - 多浏览器 / 手机适配未系统测试
-- `docs/API.md` 已同步至 v0.5.5
+- `docs/API.md` 已同步至 v0.5.6
 - 前端依赖需在对应平台 `npm ci` 安装（node_modules 不入库）
 
 ## 11. 其他
