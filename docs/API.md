@@ -310,3 +310,8 @@ cd mcp && npm install
 ## v0.5.4 说明
 
 - `GET /api/version` 响应新增 `release_notes` 字段：GitHub Release 正文（Markdown 文本，过长时截断到约 6000 字），供更新弹窗直接展示更新内容。
+
+
+## v0.5.5 说明
+
+- `GET /api/version` 版本检查缓存从 30 分钟缩短为 5 分钟（失败仍缓存 1 分钟）；其余为前端界面与交互调整。

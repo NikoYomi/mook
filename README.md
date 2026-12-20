@@ -4,7 +4,7 @@
   <img src="frontend/public/icon.png" alt="Mook" width="120" />
 </p>
 
-[![Version](https://img.shields.io/badge/version-v0.5.4-34c759.svg)](https://github.com/NikoYomi/mook)
+[![Version](https://img.shields.io/badge/version-v0.5.5-34c759.svg)](https://github.com/NikoYomi/mook)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](#-license)
 [![Architecture](https://img.shields.io/badge/arch-amd64%20%7C%20arm64-informational.svg)](#-docker-%E9%83%A8%E7%BD%B2)
 [![Docker](https://img.shields.io/badge/docker-ghcr.io/nikoyomi/mook-2496ED.svg)](#-docker-%E9%83%A8%E7%BD%B2)
@@ -21,7 +21,7 @@ Mook 是一个**自托管**的服务器运维工作台：把 Web SSH 终端、�
 - **浏览器即终端**：基于 xterm.js 的 Web SSH，多标签并行会话、自动重连、原生复制粘贴
 - **AI 写在骨子里**：对接 OpenAI 兼容接口，支持大模型辅助
 
-**当前版本：v0.5.4** 
+**当前版本：v0.5.5** 
 
 > 📖 **完整使用介绍**：[Mook —— 免费开源的自托管 AI 中端页面](https://blog.snty.de/archives/mookmian-fei-kai-yuan-de-aizhong-duan-ye-mian)
 
@@ -288,10 +288,20 @@ export MOOK_API_KEY=mk_你的密钥
 - ✅ v0.5.2 —— Agent 自动发现 + 浏览器一键授权（可选密钥有效期）/ 三档权限模式 / 设置页精简
 - ✅ v0.5.3 —— 深色主题背景优化（深蓝夜空 + 闪烁星尘 + 偶尔流星）/ 终端、命令页与审计页细节优化
 - ✅ v0.5.4 —— 更新弹窗直接显示更新内容 / 账户菜单版本号红点与项目链接
+- ✅ v0.5.5 —— 深蓝磨砂卡片 / 自动更新开关与检测修复 / 审计命令框等宽 / 终端默认本机筛选
 
 ---
 
 ## 📄 更新日志
+
+### v0.5.5
+
+**界面质感与更新检测修复**
+
+- 深色主题卡片改为深蓝磨砂玻璃效果（半透明深蓝底 + 淡蓝渐变 + 蓝色细描边 + 深色投影 + 轻微毛玻璃），设置页卡片同步调整，不再发灰发白
+- 修复「自动检查更新」开关 UI；打开开关时立即强制检查；「已是最新版本」可点击重新检查；后端版本缓存从 30 分钟缩短为 5 分钟，新版本发布后可更快检测到
+- 审计页命令框改为占满卡片整行、左右内边距相等，所有卡片命令框宽度一致
+- 终端页常用命令筛选默认选中「本机」
 
 ### v0.5.4
 
