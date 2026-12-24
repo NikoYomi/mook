@@ -95,6 +95,13 @@ dsh plugin --profile web add @yoursc/dsh-mook-skill
 **技能不用手动删**：1.0.0 起技能随插件注册（`ctx.skills.register`），不落地到
 `$DSH_HOME/skills`，卸载插件即消失。
 
+## 从 1.1.1 升级
+
+1.1.2 适配 DSH 0.4.0-alpha.1：
+
+- **设置页导航图标**：改用 DSH 官方 `settings.section.icon` 槽位注册，修复在 DSH 0.4.0-alpha.1 中导航栏 Mook 图标回退为默认齿轮的问题；不支持该槽位的旧版外壳仍保留 DOM 补丁兜底。
+- **DSH 0.4 兼容性验证**：已在 DSH 0.4.0-alpha.1 实测——14 个 `mook_*` 工具（按权限模式动态注册）、`mook` 技能、设置页与 `/mook/api/*` 路由均正常加载；未使用 0.4 移除或改签的 Cordis / Agent 接口。
+
 ## 从 1.1.0 升级
 
 1.1.1 修复了实测反馈中的几个问题：

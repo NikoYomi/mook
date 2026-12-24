@@ -312,6 +312,41 @@ check('手动密钥可从 /api/agent/me 同步权限与有效期', async () => {
   }
 })
 
+// ── 5. 客户端注册 ───────────────────────────────────────────────────────────
+check('客户端通过官方槽位注册设置页与导航图标', () => {
+  const source = fs.readFileSync(path.join(root, 'lib/client.js'), 'utf8')
+  let exported
+  const fakeReact = { createElement: (type, props, ...children) => ({ type, props: props || {}, children }) }
+  const fakeRequire = (id) => {
+    if (id === 'react') return fakeReact
+    throw new Error('unexpected require: ' + id)
+  }
+  const fakeWindow = { __ModuleLoader__: { load(def) { exported = def.factory(fakeRequire) } } }
+  const fakeDoc = {
+    head: { appendChild() {} },
+    querySelector: () => null,
+    createElement: () => ({ setAttribute() {}, textContent: '' }),
+    body: null,
+  }
+  new Function('window', 'document', source)(fakeWindow, fakeDoc)
+  assert.ok(exported && exported.inject.includes('slots'))
+  const registrations = []
+  const slots = {
+    inject(_name, fn) { fn() },
+    register(options, component) { registrations.push({ options, component }); return () => {} },
+  }
+  exported.apply({ slots, effect: (fn) => fn() })
+  const section = registrations.find((r) => r.options.name === 'settings.section' && r.options.id === 'mook')
+  const icon = registrations.find((r) => r.options.name === 'settings.section.icon' && r.options.id === 'mook')
+  assert.ok(section, '缺少 settings.section 注册')
+  assert.ok(icon, '缺少 settings.section.icon 注册')
+  const node = icon.component({ size: 18, active: true })
+  assert.equal(node.type, 'svg')
+  assert.equal(node.props.width, 18)
+  assert.equal(node.props.viewBox, '0 0 24 24')
+  assert.equal(node.children.length, 3)
+})
+
 // ── 结果 ────────────────────────────────────────────────────────────────────
 await Promise.all(pending)
 fs.rmSync(tmpHome, { recursive: true, force: true })

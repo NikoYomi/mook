@@ -712,11 +712,36 @@ window.__ModuleLoader__.load({
         { className: "dmk-wrap" },
         e(MainCard, { state: state, onState: setState }),
         e(Advanced, { state: state, onState: setState }),
-        e("div", { className: "dmk-hint" }, "Mook 插件 1.1.1 · 工具 " + (state.toolCount || 14) + " 个 · 设置保存后即时生效")
+        e("div", { className: "dmk-hint" }, "Mook 插件 1.1.2 · 工具 " + (state.toolCount || 14) + " 个 · 设置保存后即时生效")
       );
     }
 
-    // ── 导航图标（外壳只给内置面板配图形，其余回退齿轮） ────────────────────
+    // ── 导航图标 ────────────────────────────────────────────────────────────
+    // 优先通过 DSH 官方 settings.section.icon 槽位注册（DSH 0.4+ 的导航按钮结构变化，
+    // 旧版 DOM 补丁在 0.4 下不再生效）；下面的 patchNavCell / watchNavIcon 保留为
+    // 不支持该槽位的旧版外壳的兜底。
+
+    function MookNavIcon(props) {
+      const size = props && typeof props.size === "number" ? props.size : 16;
+      const children = NAV_ICON_PATHS.map((d) => e("path", { key: d, d: d }));
+      return e(
+        "svg",
+        {
+          xmlns: "http://www.w3.org/2000/svg",
+          viewBox: NAV_ICON_VIEW_BOX,
+          width: size,
+          height: size,
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: 1.6,
+          strokeLinecap: "round",
+          strokeLinejoin: "round",
+          "aria-hidden": "true",
+          "data-dsh-mook-icon": "1",
+        },
+        ...children
+      );
+    }
 
     function patchNavCell(cell) {
       const svg = cell.querySelector("svg");
@@ -749,11 +774,9 @@ window.__ModuleLoader__.load({
         scheduled = false;
         const cells = documentObject.querySelectorAll("nav button");
         for (const cell of cells) {
-          const span = cell.querySelector("span");
-          if (span && span.textContent && span.textContent.trim() === SECTION_LABEL) {
-            patchNavCell(cell);
-            return;
-          }
+          if (!cell.textContent || cell.textContent.trim() !== SECTION_LABEL) continue;
+          patchNavCell(cell);
+          return;
         }
       };
       const schedule = () => {
@@ -779,6 +802,13 @@ window.__ModuleLoader__.load({
       slots.inject("settings.section", () =>
         slots.register({ name: "settings.section", id: "mook", order: 41, label: SECTION_LABEL }, MookSection)
       );
+      try {
+        slots.inject("settings.section.icon", () =>
+          slots.register({ name: "settings.section.icon", id: "mook", order: 41, label: SECTION_LABEL }, MookNavIcon)
+        );
+      } catch {
+        /* 旧版外壳没有 settings.section.icon 槽位时，退回下面的 DOM 补丁 */
+      }
       const documentObject = typeof document === "undefined" ? undefined : document;
       if (typeof ctx.effect === "function") ctx.effect(() => watchNavIcon(documentObject), "dsh-mook-skill: 设置面板导航图标");
       else watchNavIcon(documentObject);
@@ -788,7 +818,7 @@ window.__ModuleLoader__.load({
     const exports2 = module2.exports;
     exports2.inject = inject;
     exports2.apply = apply;
-    exports2.internals = { SECTION_LABEL, NAV_ICON_VIEW_BOX, NAV_ICON_PATHS, patchNavCell, watchNavIcon, api };
+    exports2.internals = { SECTION_LABEL, NAV_ICON_VIEW_BOX, NAV_ICON_PATHS, MookNavIcon, patchNavCell, watchNavIcon, api };
     return module2.exports;
   },
 });
