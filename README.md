@@ -4,7 +4,7 @@
   <img src="frontend/public/icon.png" alt="Mook" width="120" />
 </p>
 
-[![Version](https://img.shields.io/badge/version-v0.6.1-34c759.svg)](https://github.com/NikoYomi/mook)
+[![Version](https://img.shields.io/badge/version-v0.6.2-34c759.svg)](https://github.com/NikoYomi/mook)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](#-license)
 [![Architecture](https://img.shields.io/badge/arch-amd64%20%7C%20arm64-informational.svg)](#-docker-%E9%83%A8%E7%BD%B2)
 [![Docker](https://img.shields.io/badge/docker-ghcr.io/nikoyomi/mook-2496ED.svg)](#-docker-%E9%83%A8%E7%BD%B2)
@@ -21,7 +21,7 @@ Mook 是一个**自托管**的服务器运维工作台：把 Web SSH 终端、�
 - **浏览器即终端**：基于 xterm.js 的 Web SSH，多标签并行会话、自动重连、原生复制粘贴
 - **AI 写在骨子里**：对接 OpenAI 兼容接口，支持大模型辅助
 
-**当前版本：v0.6.1** 
+**当前版本：v0.6.2** 
 
 > 📖 **完整使用介绍**：[Mook —— 免费开源的自托管 AI 中端页面](https://blog.snty.de/archives/mookmian-fei-kai-yuan-de-aizhong-duan-ye-mian)
 
@@ -297,10 +297,20 @@ export MOOK_API_KEY=mk_你的密钥
 - ✅ v0.5.6 —— 4 主题 × 白天/夜间（DeepSeek 新暗色）/ 顶栏外观切换与页脚 / 设置与命令页优化
 - ✅ v0.6.0 —— 全新图标（完整 Logo + 单字母 favicon）/ 登录页放大动态 Logo / 顶栏外观按钮改为纯图标
 - ✅ v0.6.1 —— 服务器卡片改版（悬停操作 / 拖拽动画 / 复制 IP）/ 终端背景改为主题纹路 / 断开重试提示居中 / 细节优化
+- ✅ v0.6.2 —— 登录与访问控制统一（默认账号 admin / 初始密码 admin123456；用户名仅由 MOOK_USERNAME 决定、不可在页面修改；登录页支持用户名 + 密码；设置页保留修改密码）
 
 ---
 
 ## 📄 更新日志
+
+### v0.6.2
+
+**登录与访问控制统一**
+
+- 默认账号 `admin` / 初始密码 `admin123456`（可用 `MOOK_PASSWORD` 预设，仅首次创建账号时生效）；首次启动自动创建管理员，登录页不再强制首次设置密码
+- 用户名只能由环境变量 `MOOK_USERNAME` 决定（默认 `admin`）：修改后重启生效，数据库中的管理员用户名自动同步（保留原密码、会话与其他数据）；设置页移除修改用户名区块，`POST /api/me/username` 返回 403
+- 登录页新增用户名输入（预填配置的用户名）+ 密码输入；设置页保留修改登录密码（修改后所有已登录会话失效）
+- 已有数据库升级：原密码、会话、服务器等数据保持不变，仅管理员用户名同步为 `MOOK_USERNAME`；`GET /api/setup/status` 新增 `username`，`POST /api/setup` 保留兼容并返回 403
 
 ### v0.6.1
 

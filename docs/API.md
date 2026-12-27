@@ -334,7 +334,7 @@ cd mcp && npm install
 本版本无 API 变更；为服务器卡片、终端纹路、断开重试提示与设置页细节调整。
 
 
-## 账号与访问控制调整（2026-12-27，未发版）
+## v0.6.2 说明（登录与访问控制统一）
 
 - 新增环境变量 `MOOK_USERNAME`（默认 `admin`）：管理员用户名只能由环境变量设置，启动时自动同步到数据库；`POST /api/me/username` 停用并固定返回 403。
 - 首次启动自动创建管理员账号（初始密码取 `MOOK_PASSWORD`，未设置时默认 `admin123456`），登录页不再有首次初始化流程；`GET /api/setup/status` 响应新增 `username` 字段（`setup_required` 恒为 false），`POST /api/setup` 仅作旧版兼容并返回 403。
