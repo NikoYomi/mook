@@ -241,10 +241,12 @@ function requestRaw<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  setupStatus: () => request<{ setup_required: boolean }>('/api/setup/status'),
-  setup: (password: string) => request<{ ok: boolean }>('/api/setup', { method: 'POST', body: JSON.stringify({ password }) }),
-  login: (password: string) =>
-    request<{ ok: boolean; username: string }>('/api/login', { method: 'POST', body: JSON.stringify({ password }) }),
+  setupStatus: () => request<{ setup_required: boolean; username: string }>('/api/setup/status'),
+  login: (username: string, password: string) =>
+    request<{ ok: boolean; username: string }>('/api/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    }),
   logout: () => request<{ ok: boolean }>('/api/logout', { method: 'POST' }),
   me: () => request<{ username: string }>('/api/me'),
 
@@ -326,9 +328,7 @@ export const api = {
   useCommand: (id: string) =>
     request<{ ok: boolean }>(`/api/commands/${encodeURIComponent(id)}/use`, { method: 'POST' }),
 
-  // ---- 账户 ----
-  changeUsername: (username: string) =>
-    request<{ ok: boolean; username: string }>('/api/me/username', { method: 'POST', body: JSON.stringify({ username }) }),
+  // ---- 账户（用户名由环境变量 MOOK_USERNAME 决定，不提供修改接口）----
   verifyPassword: (password: string) =>
     request<{ ok: boolean }>('/api/me/verify-password', { method: 'POST', body: JSON.stringify({ password }) }),
   changePassword: (old_password: string, new_password: string) =>

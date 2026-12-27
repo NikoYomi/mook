@@ -3,49 +3,37 @@ import { api } from '../api/client'
 
 interface AuthState {
   user: string | null
+  /** 环境变量 MOOK_USERNAME 配置的用户名（供登录页预填/展示） */
+  serverUsername: string
   loading: boolean
-  setupRequired: boolean
   init: () => Promise<void>
-  login: (password: string) => Promise<void>
-  setup: (password: string) => Promise<void>
+  login: (username: string, password: string) => Promise<void>
   logout: () => Promise<void>
-  setUsername: (username: string) => void
 }
 
 export const useAuth = create<AuthState>((set) => ({
   user: null,
+  serverUsername: 'admin',
   loading: true,
-  setupRequired: false,
   async init() {
     try {
       const s = await api.setupStatus()
-      set({ setupRequired: s.setup_required })
-      if (!s.setup_required) {
-        const me = await api.me()
-        set({ user: me.username })
-      }
+      set({ serverUsername: s.username || 'admin' })
+      const me = await api.me()
+      set({ user: me.username })
     } catch {
       set({ user: null })
     } finally {
       set({ loading: false })
     }
   },
-  async login(password) {
-    const r = await api.login(password)
-    set({ user: r.username, setupRequired: false })
-  },
-  async setup(password) {
-    await api.setup(password)
-    set({ setupRequired: false })
-    const r = await api.login(password)
+  async login(username, password) {
+    const r = await api.login(username, password)
     set({ user: r.username })
   },
   async logout() {
     await api.logout()
     set({ user: null })
-  },
-  setUsername(username) {
-    set({ user: username })
   },
 }))
 // 任一 API 返回 401（会话过期/被踢）时清空登录态，RequireAuth 自动跳转登录页。

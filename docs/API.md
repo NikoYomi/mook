@@ -2,23 +2,27 @@
 
 所有接口返回 JSON；除标注外均需要登录（Cookie 会话，有效期 6 小时）。
 
-## 认证
+## 认证与账号
+
+- 管理员账号在启动时自动创建：用户名来自环境变量 `MOOK_USERNAME`（默认 `admin`），初始密码来自 `MOOK_PASSWORD`（未设置时为默认密码 `admin123456`）。
+- 已有数据库只同步用户名（`MOOK_USERNAME` 改动后重启生效），原密码哈希、会话与其他数据保持不变；用户名不能通过页面或接口修改。
+- 首次登录后建议在设置页修改密码（`POST /api/me/password`），修改后该用户全部会话失效。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | /api/setup/status | 是否需要进行首次初始化 |
-| POST | /api/setup | 首次设置管理员密码 `{password}` |
-| POST | /api/login | 登录 `{username, password}`（username 省略时默认 admin） |
+| GET | /api/setup/status | 公开。`{setup_required, username}`：账号启动时自动创建，通常 `setup_required=false`；`username` 为 `MOOK_USERNAME` 配置值（供登录页预填） |
+| POST | /api/setup | 公开（旧版兼容）。`{password}`；账号已自动创建后返回 403 `系统已完成初始化` |
+| POST | /api/login | 公开。登录 `{username, password}`（username 省略时默认 `MOOK_USERNAME`，默认 admin） |
 | POST | /api/logout | 退出登录 |
-| GET | /api/me | 当前用户 |
+| GET | /api/me | 当前用户 `{username}`（返回 `MOOK_USERNAME` 配置值） |
 
 ## 账户
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | /api/me/username | 修改用户名 `{username}` |
+| POST | /api/me/username | 已停用：固定返回 403（用户名由环境变量 `MOOK_USERNAME` 决定，不能在页面修改） |
 | POST | /api/me/verify-password | 修改密码前验证当前密码 `{password}` |
-| POST | /api/me/password | 修改密码 `{old_password, new_password}` |
+| POST | /api/me/password | 修改密码 `{old_password, new_password}`（成功后该用户全部会话失效） |
 
 ## 服务器管理
 
@@ -218,7 +222,7 @@ X-API-Key: mk_xxxxxxxx...
 
 `timeout_sec` 默认 60，取值范围 1–600。
 
-**刻意不对外开放**：账户设置（改密码 / 改用户名）与备份导出还原属于高危操作，仅限浏览器 Cookie 会话，密钥无法访问。
+**刻意不对外开放**：账户设置（改密码）与备份导出还原属于高危操作，仅限浏览器 Cookie 会话，密钥无法访问；用户名由环境变量 `MOOK_USERNAME` 决定，不能修改。
 
 ### MCP 服务器
 
@@ -328,3 +332,11 @@ cd mcp && npm install
 ## v0.6.1 说明
 
 本版本无 API 变更；为服务器卡片、终端纹路、断开重试提示与设置页细节调整。
+
+
+## 账号与访问控制调整（2026-12-27，未发版）
+
+- 新增环境变量 `MOOK_USERNAME`（默认 `admin`）：管理员用户名只能由环境变量设置，启动时自动同步到数据库；`POST /api/me/username` 停用并固定返回 403。
+- 首次启动自动创建管理员账号（初始密码取 `MOOK_PASSWORD`，未设置时默认 `admin123456`），登录页不再有首次初始化流程；`GET /api/setup/status` 响应新增 `username` 字段（`setup_required` 恒为 false），`POST /api/setup` 仅作旧版兼容并返回 403。
+- `POST /api/login` 校验 `{username, password}`（`username` 省略时默认 `MOOK_USERNAME`）；`GET /api/me` 返回 `MOOK_USERNAME` 配置的用户名。
+- 已有数据库：保留原密码哈希、会话与其他数据，仅将管理员用户名同步为 `MOOK_USERNAME`（重启生效）；`MOOK_PASSWORD` 不覆盖已有账号密码。

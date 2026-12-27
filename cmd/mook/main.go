@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -42,22 +43,11 @@ func main() {
 	// Purge expired sessions at startup.
 	_ = st.DeleteExpiredSessions(context.Background())
 
-	// Optional initial admin password via MOOK_PASSWORD.
-	if cfg.Password != "" {
-		n, _ := st.CountUsers(context.Background())
-		if n == 0 {
-			if len(cfg.Password) < auth.MinPasswordLen {
-				log.Fatalf("MOOK_PASSWORD 至少 %d 位（当前 %d 位）", auth.MinPasswordLen, len(cfg.Password))
-			}
-			hash, err := auth.HashPassword(cfg.Password)
-			if err != nil {
-				log.Fatalf("创建初始管理员失败: %v", err)
-			}
-			if _, err := st.CreateUser(context.Background(), "admin", hash); err != nil {
-				log.Fatalf("创建初始管理员失败: %v", err)
-			}
-			log.Println("已通过 MOOK_PASSWORD 创建初始管理员账号 admin")
-		}
+	// Auto-create the admin account on first start (MOOK_PASSWORD if set,
+	// otherwise auth.DefaultPassword) and keep its username in sync with
+	// MOOK_USERNAME. Existing passwords and sessions are preserved.
+	if err := bootstrapAdmin(cfg, st); err != nil {
+		log.Fatalf("%v", err)
 	}
 
 	srv := api.New(cfg, st, secret)
@@ -131,6 +121,57 @@ func main() {
 	case err := <-errCh:
 		log.Fatalf("服务异常退出: %v", err)
 	}
+}
+
+// bootstrapAdmin ensures the single admin user exists with the username from
+// MOOK_USERNAME. On first start it creates the account with MOOK_PASSWORD when
+// set, else the default initial password. With existing data it only syncs the
+// username (password hash, id and sessions stay untouched); if another user
+// already owns the configured username the sync is skipped with a warning so
+// no data is lost.
+func bootstrapAdmin(cfg *config.Config, st *store.Store) error {
+	ctx := context.Background()
+	n, err := st.CountUsers(ctx)
+	if err != nil {
+		return fmt.Errorf("读取管理员账号失败: %w", err)
+	}
+	if n == 0 {
+		password := cfg.Password
+		if password == "" {
+			password = auth.DefaultPassword
+		}
+		if len(password) < auth.MinPasswordLen {
+			return fmt.Errorf("MOOK_PASSWORD 至少 %d 位（当前 %d 位）", auth.MinPasswordLen, len(password))
+		}
+		hash, err := auth.HashPassword(password)
+		if err != nil {
+			return fmt.Errorf("创建初始管理员失败: %w", err)
+		}
+		created, err := st.CreateFirstUser(ctx, cfg.Username, hash)
+		if err != nil {
+			return fmt.Errorf("创建初始管理员失败: %w", err)
+		}
+		if created {
+			if cfg.Password != "" {
+				log.Printf("已通过 MOOK_PASSWORD 创建初始管理员账号 %s", cfg.Username)
+			} else {
+				log.Printf("已创建初始管理员账号 %s（使用默认初始密码，请登录后尽快修改）", cfg.Username)
+			}
+		}
+		return nil
+	}
+	updated, err := st.SyncFirstUsername(ctx, cfg.Username)
+	if errors.Is(err, store.ErrUsernameConflict) {
+		log.Printf("[auth] 无法将管理员用户名同步为 %q：已存在同名用户，保留数据库现状", cfg.Username)
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("同步管理员用户名失败: %w", err)
+	}
+	if updated {
+		log.Printf("[auth] 管理员用户名已同步为 MOOK_USERNAME=%s", cfg.Username)
+	}
+	return nil
 }
 
 // stripBasePath strips the external prefix; anything else is 404 (gateway side).

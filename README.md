@@ -43,7 +43,7 @@ Mook 是一个**自托管**的服务器运维工作台：把 Web SSH 终端、�
 
 ## ✨ 核心功能
 
-- 🔐 **单密码登录**：设置密码保护隐私。
+- 🔐 **账号密码登录**：用户名由环境变量 `MOOK_USERNAME` 决定（默认 `admin`），初始密码 `admin123456`（可用 `MOOK_PASSWORD` 预设），登录后可在设置页修改密码
 - 🖥️ **Web SSH 终端**：xterm.js，多标签并行会话、断线检测与自动重连、回显行自动标绿、`Ctrl+Shift+C` 复制、背景纹理轮动与自定义上传
 - 📊 **服务器监控面板**：实时延迟 / CPU / 内存 / 硬盘 使用率
 - 📁 **SFTP 文件管理**：浏览 / 上传 / 下载 / 新建目录 / 重命名 / 删除
@@ -96,7 +96,8 @@ services:
     environment:
       - MOOK_PORT=5866               # 与上方容器端口保持一致
       - MOOK_DATA=/data              # 数据目录（对应数据卷挂载点）
-      # - MOOK_PASSWORD=你的密码      # 可选：预设初始管理员密码（不设则网页引导）
+      # - MOOK_USERNAME=admin        # 可选：管理员用户名（默认 admin；只能在环境变量设置，网页不可修改）
+      # - MOOK_PASSWORD=你的密码      # 可选：初始管理员密码（默认 admin123456；仅首次创建账号时生效）
     restart: unless-stopped
 
 volumes:
@@ -111,7 +112,7 @@ volumes:
 docker compose up -d --build
 ```
 
-访问 `http://localhost:5866`，首次进入会引导设置管理员密码。
+访问 `http://localhost:5866`，使用默认账号 `admin` / 初始密码 `admin123456` 登录，首次登录后请尽快在「设置 → 通用设置 → 修改登录密码」中修改密码。
 
 ### 常用命令
 
@@ -164,6 +165,8 @@ npm run dev
 
 前端访问 `http://localhost:5173`（`npm run build` 即 `tsc --noEmit && vite build`，产物输出到 `web/dist`）。
 
+默认登录账号为 `admin`、初始密码 `admin123456`（可用 `MOOK_USERNAME` / `MOOK_PASSWORD` 环境变量覆盖初始值）。
+
 一键构建发布包：
 
 ```bash
@@ -208,7 +211,8 @@ mook/
 | `MOOK_PORT` | `5866` | HTTP 服务端口 |
 | `MOOK_DATA` | `./data` | 数据目录（SQLite 与密钥） |
 | `MOOK_DIST` | 空（内嵌前端） | 可选：覆盖内嵌前端，改为从指定目录提供静态资源 |
-| `MOOK_PASSWORD` | 空 | 可选：预设初始管理员密码（至少 8 位） |
+| `MOOK_USERNAME` | `admin` | 管理员登录用户名。**只能通过环境变量设置**，不能在页面修改；修改后重启生效，数据库中的管理员用户名会同步为该值（保留原密码） |
+| `MOOK_PASSWORD` | 空 | 可选：首次创建管理员时的初始密码（至少 8 位）。不设置时初始密码为 `admin123456`；仅在数据库还没有用户时生效，已有账号密码不会被覆盖 |
 | `MOOK_SECRET` | 自动生成 | 可选：凭据加密密钥 |
 | `MOOK_TRUST_PROXY` | 空 | 可选：置 `1` 时采信 `X-Forwarded-For`。**仅在应用前面确实有可信反向代理时开启**，否则该头可被伪造，按 IP 的登录限流会被绕过 |
 | `MOOK_SSH_HOSTKEY` | `tofu` | SSH 主机指纹校验：`tofu` 首次连接信任并记录指纹，之后不匹配拒绝；`off` 恢复旧版不校验行为 |
@@ -228,6 +232,7 @@ mook/
 ### 🔒 安全说明
 
 - 密码使用 bcrypt 哈希；SSH 密码、私钥、AI Key 均加密存储
+- 默认账号 `admin` / 初始密码 `admin123456`（可用 `MOOK_PASSWORD` 预设）；**首次登录后请立即在设置页修改密码**，修改后所有已登录会话失效
 - 登录限流：5 次失败锁定 15 分钟（重启容器可重置）；会话有效期 6 小时
 - 建议通过 Caddy / Nginx 反向代理启用 HTTPS
 - SSH 主机指纹采用 TOFU（首次信任并记录，之后不匹配拒绝；可用 `MOOK_SSH_HOSTKEY=off` 关闭）

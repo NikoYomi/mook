@@ -103,6 +103,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/version", authed(http.HandlerFunc(s.handleVersionCheck)))
 	mux.Handle("GET /api/audit", authed(http.HandlerFunc(s.handleListAudit)))
 	mux.Handle("DELETE /api/audit", authed(http.HandlerFunc(s.handleClearAudit)))
+	// Username comes only from MOOK_USERNAME; kept as 403 for older clients.
 	mux.Handle("POST /api/me/username", authed(http.HandlerFunc(s.handleChangeUsername)))
 	mux.Handle("POST /api/me/verify-password", authed(http.HandlerFunc(s.handleVerifyPassword)))
 	mux.Handle("POST /api/me/password", authed(http.HandlerFunc(s.handleChangePassword)))

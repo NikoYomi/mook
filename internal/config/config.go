@@ -15,6 +15,7 @@ type Config struct {
 	SocketPath  string // MOOK_SOCKET, extra Unix socket path; empty = disabled
 	DataDir     string // MOOK_DATA, default ./data
 	FrontendDir string // MOOK_DIST, default ./dist (optional override for embedded web)
+	Username    string // MOOK_USERNAME, admin login name (default admin, env-only)
 	Password    string // MOOK_PASSWORD, optional initial admin password
 	Secret      string // MOOK_SECRET, optional credential encryption secret
 	// TrustProxy makes the login rate limiter trust X-Forwarded-For.
@@ -39,6 +40,7 @@ func Load() *Config {
 		SocketPath:  os.Getenv("MOOK_SOCKET"),
 		DataDir:     dataDir,
 		FrontendDir: getenv("MOOK_DIST", "./dist"),
+		Username:    normalizeUsername(os.Getenv("MOOK_USERNAME")),
 		Password:    os.Getenv("MOOK_PASSWORD"),
 		Secret:      os.Getenv("MOOK_SECRET"),
 		TrustProxy:  getenvBool("MOOK_TRUST_PROXY"),
@@ -58,6 +60,15 @@ func NormalizeBasePath(p string) string {
 		p = "/" + p
 	}
 	return strings.TrimRight(p, "/")
+}
+
+// normalizeUsername trims MOOK_USERNAME and falls back to "admin" when empty.
+func normalizeUsername(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return "admin"
+	}
+	return v
 }
 
 func normalizeSSHHostKey(v string) string {

@@ -70,10 +70,46 @@ func (s *Store) GetUserByID(ctx context.Context, id int64) (*User, error) {
 		`SELECT id, username, password_hash, created_at FROM users WHERE id = ?`, id))
 }
 
-// UpdateUsername changes a username.
-func (s *Store) UpdateUsername(ctx context.Context, id int64, username string) error {
-	_, err := s.q.ExecContext(ctx, `UPDATE users SET username = ? WHERE id = ?`, username, id)
-	return err
+// ErrUsernameConflict is returned when syncing the admin username would collide
+// with another existing user row.
+var ErrUsernameConflict = errors.New("username conflict")
+
+// SyncFirstUsername renames the first (single-admin) user to username when it
+// differs, preserving the password hash, id and sessions. If another user
+// already owns username, no row is changed and ErrUsernameConflict is returned.
+func (s *Store) SyncFirstUsername(ctx context.Context, username string) (bool, error) {
+	updated := false
+	err := s.WithTx(ctx, func(tx *Store) error {
+		var id int64
+		var current string
+		err := tx.q.QueryRowContext(ctx,
+			`SELECT id, username FROM users ORDER BY id LIMIT 1`).Scan(&id, &current)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if current == username {
+			return nil
+		}
+		var other int64
+		err = tx.q.QueryRowContext(ctx,
+			`SELECT id FROM users WHERE username = ? AND id <> ?`, username, id).Scan(&other)
+		if err == nil {
+			return ErrUsernameConflict
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if _, err := tx.q.ExecContext(ctx,
+			`UPDATE users SET username = ? WHERE id = ?`, username, id); err != nil {
+			return err
+		}
+		updated = true
+		return nil
+	})
+	return updated, err
 }
 
 // UpdatePasswordHash changes a password hash.

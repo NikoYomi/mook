@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../../api/client'
 import { useAuth } from '../../store/auth'
@@ -49,9 +49,7 @@ interface Props {
 export default function GeneralTab({ showToast, onClose }: Props) {
   const t = useI18n()
   const user = useAuth((s) => s.user)
-  const setUsername = useAuth((s) => s.setUsername)
 
-  const [username, setUsernameInput] = useState('')
   const [accountBusy, setAccountBusy] = useState(false)
   const [oldPassword, setOldPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -76,29 +74,6 @@ export default function GeneralTab({ showToast, onClose }: Props) {
   const setTermBgImage = useSettings((s) => s.setTermBgImage)
   const resetTermBg = useSettings((s) => s.resetTermBg)
   const bgUploadRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    setUsernameInput(user ?? '')
-  }, [user])
-
-  async function handleUsername(e: FormEvent) {
-    e.preventDefault()
-    const name = username.trim()
-    if (!name) {
-      showToast('用户名不能为空', 'err')
-      return
-    }
-    setAccountBusy(true)
-    try {
-      const res = await api.changeUsername(name)
-      setUsername(res.username)
-      showToast('用户名已更新，下次登录请使用新用户名')
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '修改失败', 'err')
-    } finally {
-      setAccountBusy(false)
-    }
-  }
 
   async function handlePassword(e: FormEvent) {
     e.preventDefault()
@@ -156,35 +131,23 @@ export default function GeneralTab({ showToast, onClose }: Props) {
       {/* 账户安全 */}
       <SettingsCard
         title="账户安全"
-        description="登录 Mook 使用的用户名与密码"
+        description="登录 Mook 使用的账号与密码"
         icon={<ShieldIcon size={14} />}
       >
         <div className="space-y-4">
-          <form onSubmit={handleUsername} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <label className="block min-w-0 flex-1">
-              <span className="label">用户名</span>
-              <div className="relative">
-                <UserIcon
-                  size={15}
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"
-                />
-                <input
-                  value={username}
-                  onChange={(e) => setUsernameInput(e.target.value)}
-                  className="input pl-9"
-                  placeholder="admin"
-                />
-              </div>
-            </label>
-            <button
-              type="submit"
-              disabled={accountBusy}
-              className="btn-primary flex-none"
-              title="保存新的用户名"
-            >
-              保存用户名
-            </button>
-          </form>
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="text-[13px] font-medium text-ink">用户名</div>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-soft">
+                由环境变量 <code className="rounded bg-canvas/60 px-1 py-0.5 text-[10.5px] text-soft">MOOK_USERNAME</code>{' '}
+                决定，不可在页面修改
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 self-start rounded-lg border border-line bg-canvas/40 px-3 py-1.5 text-[13px] text-ink sm:self-auto">
+              <UserIcon size={14} className="shrink-0 text-faint" />
+              <span className="font-medium">{user || '—'}</span>
+            </div>
+          </div>
           <div className="flex flex-col gap-2.5 border-t border-line/70 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-ink">登录密码</div>

@@ -21,7 +21,10 @@ services:
     environment:
       - MOOK_PORT=5866
       - MOOK_DATA=/data
-      # - MOOK_PASSWORD=请改成你的密码   # 可选：预设初始管理员密码
+      # 可选：管理员用户名（默认 admin；只能在环境变量设置，网页不可修改）
+      # - MOOK_USERNAME=admin
+      # 可选：初始管理员密码（默认 admin123456；仅首次创建账号时生效，已有账号不受影响）
+      # - MOOK_PASSWORD=请改成你的密码
     restart: unless-stopped
 
 volumes:

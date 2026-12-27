@@ -8,18 +8,23 @@ import (
 	"strings"
 
 	"mook/internal/auth"
-	"mook/internal/store"
 )
 
 // GET /api/setup/status
+// The admin account is auto-created at startup, so setup_required is normally
+// false; username lets the login page prefill the configured (env) username.
 func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 	n, err := s.st.CountUsers(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{
 		"setup_required": err == nil && n == 0,
+		"username":       s.cfg.Username,
 	})
 }
 
-// POST /api/setup
+// POST /api/setup (legacy)
+// Kept for older clients: once the startup bootstrap has created the admin
+// user this always returns 403. If the users table is somehow still empty, it
+// creates the admin with the configured username.
 func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	n, err := s.st.CountUsers(ctx)
@@ -51,7 +56,7 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "密码处理失败")
 		return
 	}
-	created, err := s.st.CreateFirstUser(ctx, "admin", hash)
+	created, err := s.st.CreateFirstUser(ctx, s.cfg.Username, hash)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "创建用户失败")
 		return
@@ -81,15 +86,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := strings.TrimSpace(req.Username)
-	var (
-		u   *store.User
-		err error
-	)
 	if name == "" {
-		u, err = s.st.GetFirstUser(ctx)
-	} else {
-		u, err = s.st.GetUserByUsername(ctx, name)
+		name = s.cfg.Username
 	}
+	u, err := s.st.GetUserByUsername(ctx, name)
 	if err != nil || u == nil || !auth.CheckPassword(u.PasswordHash, req.Password) {
 		s.limiter.NoteFail(ip)
 		log.Println("[auth] 登录失败：用户名或密码错误")
@@ -102,7 +102,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "创建会话失败")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "username": u.Username})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "username": s.cfg.Username})
 }
 
 // POST /api/logout
@@ -118,5 +118,5 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusUnauthorized, "请先登录")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"username": u.Username})
+	writeJSON(w, http.StatusOK, map[string]any{"username": s.cfg.Username})
 }

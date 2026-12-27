@@ -4,16 +4,16 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import MookLogo from '../components/MookLogo'
 import { useAuth } from '../store/auth'
 import { useI18n } from '../utils/i18n'
-import { MIN_PASSWORD_LEN } from '../utils/password'
-import { EyeIcon, EyeOffIcon, LoaderIcon, LockIcon, ShieldIcon } from '../components/icons'
+import { EyeIcon, EyeOffIcon, LoaderIcon, LockIcon, ShieldIcon, UserIcon } from '../components/icons'
 import { Toast, useToast } from '../components/Toast'
 import { APP_VERSION } from '../version'
 
 export default function Login() {
   const t = useI18n()
-  const { loading, setupRequired, init, login, setup, user } = useAuth()
+  const { loading, init, login, user, serverUsername } = useAuth()
+  const [username, setUsername] = useState(serverUsername || 'admin')
+  const [usernameEdited, setUsernameEdited] = useState(false)
   const [password, setPassword] = useState('')
-  const [confirm, setConfirm] = useState('')
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
   const { toast, showToast } = useToast(2000)
@@ -23,6 +23,11 @@ export default function Login() {
   useEffect(() => {
     if (!user) init()
   }, [user, init])
+
+  // 后端返回 MOOK_USERNAME 配置的用户名后预填输入框（用户已手动编辑则不覆盖）
+  useEffect(() => {
+    if (!usernameEdited && serverUsername) setUsername(serverUsername)
+  }, [serverUsername, usernameEdited])
 
   useEffect(() => {
     if (!user) return
@@ -37,20 +42,20 @@ export default function Login() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (setupRequired && password !== confirm) {
-      showToast('两次输入的密码不一致', 'err')
+    const name = username.trim()
+    if (!name) {
+      showToast('请输入用户名', 'err')
       return
     }
-    if (setupRequired && password.length < MIN_PASSWORD_LEN) {
-      showToast(`密码至少 ${MIN_PASSWORD_LEN} 位`, 'err')
+    if (!password) {
+      showToast('请输入密码', 'err')
       return
     }
     setBusy(true)
     try {
-      if (setupRequired) await setup(password)
-      else await login(password)
+      await login(name, password)
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '操作失败', 'err')
+      showToast(err instanceof Error ? err.message : '登录失败', 'err')
     } finally {
       setBusy(false)
     }
@@ -88,9 +93,7 @@ export default function Login() {
             <MookLogo className="h-28 w-28 drop-shadow-[0_18px_30px_rgba(16,185,129,0.22)] sm:h-32 sm:w-32" />
             <div>
               <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">Mook</h1>
-              <p className="mt-1.5 text-sm text-soft">
-                {setupRequired ? '首次使用 · 请设置管理员密码' : 'AI 驱动的自托管 SSH 终端'}
-              </p>
+              <p className="mt-1.5 text-sm text-soft">AI 驱动的自托管 SSH 终端</p>
             </div>
           </div>
 
@@ -98,13 +101,33 @@ export default function Login() {
             onSubmit={handleSubmit}
             className="card space-y-4 p-6 shadow-2xl shadow-black/20 sm:p-7"
           >
-            {setupRequired && (
-              <p className="rounded-lg border border-info/25 bg-info/10 px-3 py-2.5 text-center text-xs leading-relaxed text-info">
-                首次使用，请设置管理员密码（至少 {MIN_PASSWORD_LEN} 位）
-              </p>
-            )}
             <label className="block">
-              <span className="label">{setupRequired ? '设置密码' : '密码'}</span>
+              <span className="label">用户名</span>
+              <div className="relative">
+                <UserIcon
+                  size={15}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"
+                />
+                <input
+                  type="text"
+                  value={username}
+                  onChange={(e) => {
+                    setUsernameEdited(true)
+                    setUsername(e.target.value)
+                  }}
+                  placeholder="请输入用户名"
+                  className="input py-2.5 pl-9"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoFocus
+                />
+              </div>
+            </label>
+
+            <label className="block">
+              <span className="label">密码</span>
               <div className="relative">
                 <LockIcon
                   size={15}
@@ -114,10 +137,9 @@ export default function Login() {
                   type={show ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={setupRequired ? `至少 ${MIN_PASSWORD_LEN} 位` : '请输入密码'}
+                  placeholder="请输入密码"
                   className="input py-2.5 pl-9 pr-10"
-                  autoComplete={setupRequired ? 'new-password' : 'current-password'}
-                  autoFocus
+                  autoComplete="current-password"
                 />
                 <button
                   type="button"
@@ -131,40 +153,18 @@ export default function Login() {
               </div>
             </label>
 
-            {setupRequired && (
-              <label className="block">
-                <span className="label">确认密码</span>
-                <div className="relative">
-                  <LockIcon
-                    size={15}
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"
-                  />
-                  <input
-                    type={show ? 'text' : 'password'}
-                    value={confirm}
-                    onChange={(e) => setConfirm(e.target.value)}
-                    placeholder="再次输入密码"
-                    className="input py-2.5 pl-9"
-                    autoComplete="new-password"
-                  />
-                </div>
-              </label>
-            )}
-
             <Toast toast={toast} />
 
             <button
               type="submit"
               disabled={busy}
               className="btn-primary w-full py-2.5"
-              title={setupRequired ? '设置初始密码并进入系统' : '登录系统'}
+              title="登录系统"
             >
               {busy ? (
                 <>
                   <LoaderIcon size={14} className="animate-spin" /> {t('loginLoading')}
                 </>
-              ) : setupRequired ? (
-                '初始化并进入'
               ) : (
                 t('login')
               )}
